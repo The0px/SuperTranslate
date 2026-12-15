@@ -22,3 +22,4 @@ icon_size = 128
 text_size = 13
 # Centres des icônes, de part et d'autre de la flèche du fond.
 icon_locations = {"SuperTranslate.app": (180, 170), "Applications": (480, 170)}
+hide_extension = ["SuperTranslate.app"]

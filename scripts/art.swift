@@ -46,30 +46,69 @@ func icon(_ frame: CGRect) {
     NSBezierPath(roundedRect: CGRect(x: 262 * s, y: 268 * s, width: 500 * s, height: 34 * s), xRadius: 17 * s, yRadius: 17 * s).fill()
 }
 
-/// Le fond du .dmg : l'app à gauche, Applications à droite, une flèche entre les deux.
+/// Le fond du .dmg : une flèche tracée à la main, des éclats autour du dossier, et la consigne
+/// affichée comme l'app affiche un sous-titre, l'original en petit au-dessus de sa traduction.
 func background(_ frame: CGRect) {
-    NSGradient(colors: [color(0xF7F8FA), color(0xE9ECF1)])!.draw(in: frame, angle: -90)
+    color(0xFFFFFF).setFill()
+    frame.fill()
+    let ink = color(0x121314)
+
+    func stroke(_ path: NSBezierPath, _ tint: NSColor, width: CGFloat) {
+        path.lineWidth = width
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        tint.setStroke()
+        path.stroke()
+    }
+
+    // Flèche bombée, volontairement pas droite : elle doit avoir l'air dessinée au feutre.
     let arrow = NSBezierPath()
-    arrow.move(to: CGPoint(x: 286, y: 218))
-    arrow.line(to: CGPoint(x: 372, y: 218))
-    arrow.move(to: CGPoint(x: 356, y: 232))
-    arrow.line(to: CGPoint(x: 374, y: 218))
-    arrow.line(to: CGPoint(x: 356, y: 204))
-    arrow.lineWidth = 5
-    arrow.lineCapStyle = .round
-    arrow.lineJoinStyle = .round
-    color(0x9AA1AB).setStroke()
-    arrow.stroke()
+    arrow.move(to: CGPoint(x: 272, y: 214))
+    arrow.curve(to: CGPoint(x: 386, y: 226), controlPoint1: CGPoint(x: 306, y: 244), controlPoint2: CGPoint(x: 352, y: 246))
+    arrow.move(to: CGPoint(x: 362, y: 246))
+    arrow.curve(to: CGPoint(x: 388, y: 225), controlPoint1: CGPoint(x: 374, y: 240), controlPoint2: CGPoint(x: 383, y: 233))
+    arrow.curve(to: CGPoint(x: 357, y: 212), controlPoint1: CGPoint(x: 377, y: 219), controlPoint2: CGPoint(x: 367, y: 215))
+    stroke(arrow, ink, width: 7)
+
+    // Trois éclats aux couleurs de l'icône, comme un son qui sort du dossier quand l'app y tombe.
+    let pivot = CGPoint(x: 540, y: 282)
+    for (angle, tint) in [(18.0, 0x2B3A8F), (48.0, 0x8B3F8F), (78.0, 0xF0925A)] {
+        let radians = angle * .pi / 180
+        let spark = NSBezierPath()
+        spark.move(to: CGPoint(x: pivot.x + 12 * cos(radians), y: pivot.y + 12 * sin(radians)))
+        spark.line(to: CGPoint(x: pivot.x + 30 * cos(radians), y: pivot.y + 30 * sin(radians)))
+        stroke(spark, color(tint), width: 7)
+    }
+
+    // Petites barres de niveau à côté de l'app : elle écoute déjà.
+    for (index, height) in [10.0, 22, 14].enumerated() {
+        let bar = NSBezierPath()
+        let x = 92 - CGFloat(index) * 12
+        bar.move(to: CGPoint(x: x, y: 230 - height / 2))
+        bar.line(to: CGPoint(x: x, y: 230 + height / 2))
+        stroke(bar, color([0xF0925A, 0x8B3F8F, 0x2B3A8F][index]), width: 6)
+    }
+
+    let bubble = CGRect(x: 180, y: 72, width: 300, height: 58)
+    color(0x121314, 0.9).setFill()
+    NSBezierPath(roundedRect: bubble, xRadius: 16, yRadius: 16).fill()
     let style = NSMutableParagraphStyle()
     style.alignment = .center
-    // 5,9:1 sur ce fond.
-    let text = NSAttributedString(
-        string: "Glissez SuperTranslate dans Applications",
+    // 9,6:1 sur la bulle.
+    NSAttributedString(
+        string: "Drag me to Applications",
         attributes: [
-            .font: NSFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: color(0x5C6064),
+            .font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: color(0xB4B8BE),
             .paragraphStyle: style,
-        ])
-    text.draw(in: CGRect(x: 0, y: 92, width: frame.width, height: 22))
+        ]
+    ).draw(in: CGRect(x: bubble.minX, y: bubble.minY + 34, width: bubble.width, height: 16))
+    NSAttributedString(
+        string: "Glissez-moi dans Applications",
+        attributes: [
+            .font: NSFont.systemFont(ofSize: 16, weight: .semibold), .foregroundColor: color(0xFFFFFF),
+            .paragraphStyle: style,
+        ]
+    ).draw(in: CGRect(x: bubble.minX, y: bubble.minY + 9, width: bubble.width, height: 22))
 }
 
 let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().path
