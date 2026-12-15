@@ -1,0 +1,99 @@
+name: SuperTranslate
+options:
+  bundleIdPrefix: com.supertranslate
+  deploymentTarget:
+    macOS: "26.4"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.4"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_HARDENED_RUNTIME: NO
+    # Version et numéro de build : remplacés par scripts/release.sh à chaque publication.
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  # Révision figée : le décodeur v5 de Cohere Transcribe 2.0 Nano n'est pas encore dans une version publiée.
+  FluidAudio:
+    url: https://github.com/FluidInference/FluidAudio
+    revision: e2097ea7cca9e1457c927d16e3aea97053f0e3b0
+  mlx-swift-lm:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    minorVersion: 3.33.0
+  mlx-swift:
+    url: https://github.com/ml-explore/mlx-swift
+    minorVersion: 0.33.1
+  swift-huggingface:
+    url: https://github.com/huggingface/swift-huggingface
+    from: 0.9.0
+  # LFM3 exige swift-transformers >= 1.4.0 (tokenizer BPE ignore_merges).
+  swift-transformers:
+    url: https://github.com/huggingface/swift-transformers
+    from: 1.4.0
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.6.0
+targetTemplates:
+  CoreDeps:
+    dependencies:
+      - package: FluidAudio
+        product: FluidAudio
+      - package: mlx-swift-lm
+        product: MLXLLM
+      - package: mlx-swift-lm
+        product: MLXLMCommon
+      - package: mlx-swift-lm
+        product: MLXHuggingFace
+      - package: mlx-swift-lm
+        product: MLXVLM
+      - package: mlx-swift
+        product: MLX
+      - package: swift-huggingface
+        product: HuggingFace
+      - package: swift-transformers
+        product: Tokenizers
+targets:
+  SuperTranslate:
+    type: application
+    platform: macOS
+    templates: [CoreDeps]
+    dependencies:
+      - package: Sparkle
+        product: Sparkle
+    sources:
+      - Sources/Core
+      - Sources/App
+    info:
+      path: Sources/App/Info.plist
+      properties:
+        CFBundleDisplayName: SuperTranslate
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Flux des mises à jour : le fichier joint à la dernière release GitHub.
+        SUFeedURL: https://github.com/The0px/SuperTranslate/releases/latest/download/appcast.xml
+        SUPublicEDKey: "UFTKvB8VkXqAffHhTvrnCQK5Iis+aAlmE5FRIg26Iz8="
+        SUEnableAutomaticChecks: true
+        LSUIElement: true
+        LSMinimumSystemVersion: "26.4"
+        NSSpeechRecognitionUsageDescription: SuperTranslate peut transcrire le son de votre Mac avec la reconnaissance vocale d'Apple, sur votre machine.
+        NSAudioCaptureUsageDescription: SuperTranslate écoute le son de votre Mac pour le transcrire et le traduire en sous-titres. Tout reste sur votre machine.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.supertranslate.app
+        PRODUCT_NAME: SuperTranslate
+        GENERATE_INFOPLIST_FILE: NO
+  stbench:
+    type: tool
+    platform: macOS
+    templates: [CoreDeps]
+    sources:
+      - Sources/Core
+      - Sources/Bench
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.supertranslate.bench
+        PRODUCT_NAME: stbench

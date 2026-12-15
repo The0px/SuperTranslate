@@ -1,0 +1,49 @@
+# SuperTranslate
+
+Sous-titres traduits en direct pour tout son joué sur un Mac : vidéo, appel, direct, podcast. L'app vit dans la barre de menus et affiche les sous-titres par-dessus l'écran.
+
+## Installation
+
+1. Téléchargez le `.dmg` de la [dernière version](https://github.com/The0px/SuperTranslate/releases/latest).
+2. Glissez SuperTranslate dans Applications.
+3. Au premier lancement, autorisez l'enregistrement de l'audio du système quand macOS le demande.
+
+Il faut un Mac Apple Silicon sous macOS 26.4 ou plus récent. L'app se met ensuite à jour seule (menu › « Mises à jour… »).
+
+## Moteurs
+
+Chaque rôle se choisit dans Réglages › Moteurs.
+
+| Rôle | Sur le Mac | En ligne |
+|---|---|---|
+| Transcription | Cohere Transcribe 2.0 Nano, Cohere Transcribe 2.0, reconnaissance vocale d'Apple | Voxtral Realtime (API Mistral) |
+| Traduction et correction | LFM3-1.7B, traduction d'Apple | Modèles de texte Mistral (API) |
+
+Les modèles locaux sont téléchargés depuis Hugging Face à la première utilisation et libérés de la mémoire quand ils ne servent pas. Avec les moteurs Mistral, le son ou le texte part sur les serveurs de Mistral ; la clé d'API est gardée dans le trousseau du Mac.
+
+## Construire depuis les sources
+
+Il faut Xcode 26.4 ou plus récent et [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+xcodegen generate
+```
+
+```bash
+xcodebuild -project SuperTranslate.xcodeproj -scheme SuperTranslate -configuration Release -derivedDataPath build -skipMacroValidation -skipPackagePluginValidation build
+```
+
+L'app se trouve ensuite dans `build/Build/Products/Release/`. La cible `stbench` rejoue un fichier audio dans la même chaîne pour mesurer le retard et la qualité.
+
+## Publier une version
+
+Pousser une étiquette `v1.2.0` lance le workflow `Release` : GitHub construit l'app, la signe, crée le `.dmg` et publie le flux de mises à jour. Il lui faut ces secrets du dépôt :
+
+| Secret | Contenu |
+|---|---|
+| `DEVELOPER_ID_P12` | Certificat Developer ID Application exporté en `.p12`, encodé en base64 |
+| `DEVELOPER_ID_P12_PASSWORD` | Mot de passe du `.p12` |
+| `SPARKLE_PRIVATE_KEY` | Clé privée Sparkle qui signe les mises à jour |
+| `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` | Facultatifs : notarisation par Apple |
+
+En local, `scripts/release.sh` fait la même chose avec le certificat et la clé du trousseau.

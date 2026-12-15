@@ -1,0 +1,65 @@
+name: Release
+
+# Pousser une étiquette « v1.2.0 » construit l'app, la signe, et publie le .dmg avec le flux de mises à jour.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      HAS_SIGNING: ${{ secrets.DEVELOPER_ID_P12 != '' && secrets.SPARKLE_PRIVATE_KEY != '' }}
+    steps:
+      - name: Secrets de signature absents
+        if: env.HAS_SIGNING != 'true'
+        run: echo "::warning::Secrets DEVELOPER_ID_P12 ou SPARKLE_PRIVATE_KEY absents, rien n'est publié."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_SIGNING == 'true'
+        with:
+          fetch-depth: 0 # le numéro de build est le nombre de commits
+
+      - name: Outils
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          brew install xcodegen
+
+      - name: Certificat Developer ID
+        if: env.HAS_SIGNING == 'true'
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain"
+
+      - name: Construire, signer, emballer
+        if: env.HAS_SIGNING == 'true'
+        env:
+          SIGN_IDENTITY: "Developer ID Application"
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: VERSION="${GITHUB_REF_NAME#v}" scripts/release.sh
+
+      - name: Publier
+        if: env.HAS_SIGNING == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/appcast.xml --clobber
