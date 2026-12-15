@@ -46,4 +46,10 @@ Pousser une étiquette `v1.2.0` lance le workflow `Release` : GitHub construit l
 | `SPARKLE_PRIVATE_KEY` | Clé privée Sparkle qui signe les mises à jour |
 | `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` | Facultatifs : notarisation par Apple |
 
-En local, `scripts/release.sh` fait la même chose avec le certificat et la clé du trousseau.
+En local, `scripts/release.sh` fait la même chose avec le certificat et la clé du trousseau. Avec `XCODE_TEAM`, Xcode signe et notarise par le compte développeur qui y est connecté :
+
+```bash
+SIGN_IDENTITY="Developer ID Application" XCODE_TEAM=VOTRE_EQUIPE VERSION=1.2.0 scripts/release.sh
+```
+
+Le fond du `.dmg` et l'icône de l'app sont dessinés par `swift scripts/art.swift`.

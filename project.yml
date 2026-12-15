@@ -14,7 +14,7 @@ settings:
     CODE_SIGN_IDENTITY: "-"
     ENABLE_HARDENED_RUNTIME: NO
     # Version et numéro de build : remplacés par scripts/release.sh à chaque publication.
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.0.1"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   # Révision figée : le décodeur v5 de Cohere Transcribe 2.0 Nano n'est pas encore dans une version publiée.
@@ -77,6 +77,7 @@ targets:
         SUFeedURL: https://github.com/The0px/SuperTranslate/releases/latest/download/appcast.xml
         SUPublicEDKey: "UFTKvB8VkXqAffHhTvrnCQK5Iis+aAlmE5FRIg26Iz8="
         SUEnableAutomaticChecks: true
+        CFBundleIconFile: AppIcon
         LSUIElement: true
         LSMinimumSystemVersion: "26.4"
         NSSpeechRecognitionUsageDescription: SuperTranslate peut transcrire le son de votre Mac avec la reconnaissance vocale d'Apple, sur votre machine.
