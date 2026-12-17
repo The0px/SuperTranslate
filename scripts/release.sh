@@ -9,6 +9,7 @@
 #   NOTARY_PROFILE       profil créé par `xcrun notarytool store-credentials` (poste de travail)
 #   APPLE_ID, APPLE_APP_PASSWORD, APPLE_TEAM_ID   notarisation sans trousseau (GitHub Actions)
 #   SPARKLE_PRIVATE_KEY  clé de signature des mises à jour ; sinon lue dans le trousseau
+#   BUILD_ONLY           s'arrête après la compilation, sans signer ni emballer (SIGN_IDENTITY=- suffit)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${SIGN_IDENTITY:?Indiquez le certificat Developer ID dans SIGN_IDENTITY}"
@@ -51,6 +52,12 @@ PLIST
   done
 else
   xcodebuild $flags build > build-release.log 2>&1 || { grep -E "error" build-release.log | head -20; exit 1; }
+  # Simple vérification de la construction (et remplissage du cache sur GitHub) : rien à signer ni à emballer.
+  if [[ -n "${BUILD_ONLY:-}" ]]; then
+    rm -f build-release.log
+    echo "Compilé (version $version, build $build)"
+    exit 0
+  fi
   cp -R "$app" dist/dmg/
   # Le runtime renforcé et l'horodatage sont exigés par la notarisation d'Apple.
   sign() { codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$@"; }
