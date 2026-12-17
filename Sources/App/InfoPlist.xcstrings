@@ -1,0 +1,26 @@
+{
+  "sourceLanguage": "fr",
+  "version": "1.0",
+  "strings": {
+    "NSAudioCaptureUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SuperTranslate listens to your Mac's sound to transcribe and translate it into subtitles. Everything stays on your machine."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SuperTranslate can transcribe your Mac's sound with Apple's speech recognition, on your machine."
+          }
+        }
+      }
+    }
+  }
+}

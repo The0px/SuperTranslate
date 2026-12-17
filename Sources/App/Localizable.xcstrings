@@ -1,0 +1,1016 @@
+{
+  "sourceLanguage": "fr",
+  "version": "1.0",
+  "strings": {
+    "API Mistral · le son quitte ce Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral API · audio leaves this Mac"
+          }
+        }
+      }
+    },
+    "API Mistral · le texte quitte ce Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral API · text leaves this Mac"
+          }
+        }
+      }
+    },
+    "Affichage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display"
+          }
+        }
+      }
+    },
+    "Afficher aussi le texte d'origine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also show the original text"
+          }
+        }
+      }
+    },
+    "Afficher le texte d'origine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show original text"
+          }
+        }
+      }
+    },
+    "Annuler": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Aperçu de la zone des sous-titres sur l'écran": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview of the subtitle area on screen"
+          }
+        }
+      }
+    },
+    "Apple (intégré à macOS)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple (built into macOS)"
+          }
+        }
+      }
+    },
+    "Apple Intelligence n'est pas disponible ou pas activé sur ce Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence is unavailable or turned off on this Mac."
+          }
+        }
+      }
+    },
+    "Apple ne transcrit pas cette langue : %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple does not transcribe this language: %@."
+          }
+        }
+      }
+    },
+    "Arrêter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "Aucun son reçu. Lancez une vidéo, ou autorisez SuperTranslate dans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran et de l'audio système.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sound received. Play a video, or allow SuperTranslate in System Settings › Privacy & Security › Screen & System Audio Recording."
+          }
+        }
+      }
+    },
+    "Aucun sous-titre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Subtitles"
+          }
+        }
+      }
+    },
+    "Capture audio impossible (%@, code %@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio capture failed (%@, code %@)."
+          }
+        }
+      }
+    },
+    "Charge EmbeddingGemma, 1 Go de plus en mémoire.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loads EmbeddingGemma, 1 GB more in memory."
+          }
+        }
+      }
+    },
+    "Chargement": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        }
+      }
+    },
+    "Chargement…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
+          }
+        }
+      }
+    },
+    "Clé d'API": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API key"
+          }
+        }
+      }
+    },
+    "Clé d'API Mistral manquante : ajoutez-la dans les réglages.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral API key missing: add it in Settings."
+          }
+        }
+      }
+    },
+    "Clé d'API Mistral refusée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral API key rejected."
+          }
+        }
+      }
+    },
+    "Clé enregistrée dans le trousseau": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key saved in the keychain"
+          }
+        }
+      }
+    },
+    "Connexion à Mistral interrompue. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection to Mistral lost. %@"
+          }
+        }
+      }
+    },
+    "Corrigée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrected"
+          }
+        }
+      }
+    },
+    "Démarrer la traduction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Translating"
+          }
+        }
+      }
+    },
+    "Démarrer les sous-titres": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Subtitles"
+          }
+        }
+      }
+    },
+    "Détection automatique": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic detection"
+          }
+        }
+      }
+    },
+    "Détection de musique · MLX · GPU": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music detection · MLX · GPU"
+          }
+        }
+      }
+    },
+    "Effacer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        }
+      }
+    },
+    "Effacer le texte de la séance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear this session's text"
+          }
+        }
+      }
+    },
+    "En attente de paroles": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for speech"
+          }
+        }
+      }
+    },
+    "En ligne": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online"
+          }
+        }
+      }
+    },
+    "En mémoire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In memory"
+          }
+        }
+      }
+    },
+    "Enregistrer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "Erreur %@ de l'API Mistral. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral API error %@. %@"
+          }
+        }
+      }
+    },
+    "Format audio du système non pris en charge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsupported system audio format."
+          }
+        }
+      }
+    },
+    "Glissez-la à l'écran pour la déplacer, tirez ses bords pour la redimensionner.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag it on screen to move it, drag its edges to resize it."
+          }
+        }
+      }
+    },
+    "Go": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GB"
+          }
+        }
+      }
+    },
+    "Hy-MT3 1.8B (local, traduction)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hy-MT3 1.8B (local, translation)"
+          }
+        }
+      }
+    },
+    "Ignorer la musique": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip music"
+          }
+        }
+      }
+    },
+    "Intégré à macOS · sur ce Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built into macOS · on this Mac"
+          }
+        }
+      }
+    },
+    "Isoler la voix": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isolate voice"
+          }
+        }
+      }
+    },
+    "Langue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        }
+      }
+    },
+    "Langue parlée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spoken language"
+          }
+        }
+      }
+    },
+    "Langues de traduction Apple à télécharger (%@) : Réglages Système > Général > Langue et région > Langues de traduction.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple translation languages need downloading (%@): System Settings > General > Language & Region > Translation Languages."
+          }
+        }
+      }
+    },
+    "Le modèle de traduction n'est pas chargé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The translation model is not loaded."
+          }
+        }
+      }
+    },
+    "Le son et le texte partent sur les serveurs de Mistral. La clé reste dans le trousseau de ce Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio and text are sent to Mistral's servers. The key stays in this Mac's keychain."
+          }
+        }
+      }
+    },
+    "Le son part sur les serveurs de Mistral. La clé reste dans le trousseau de ce Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio is sent to Mistral's servers. The key stays in this Mac's keychain."
+          }
+        }
+      }
+    },
+    "Le texte entendu, relu pour corriger les mots mal compris.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text as heard, reviewed to fix misheard words."
+          }
+        }
+      }
+    },
+    "Le texte entendu, tel quel. Le plus rapide, sans modèle de langage.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text as heard. Fastest, no language model."
+          }
+        }
+      }
+    },
+    "Le texte transcrit part sur les serveurs de Mistral. La clé reste dans le trousseau de ce Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcribed text is sent to Mistral's servers. The key stays in this Mac's keychain."
+          }
+        }
+      }
+    },
+    "Lignes au plus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum lines"
+          }
+        }
+      }
+    },
+    "Limite de l'API Mistral atteinte, réessayez dans un instant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral API rate limit reached, try again in a moment."
+          }
+        }
+      }
+    },
+    "Mistral": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral"
+          }
+        }
+      }
+    },
+    "Mistral (API)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral (API)"
+          }
+        }
+      }
+    },
+    "Mistral refuse la transcription en temps réel avec cette clé (erreur %@). Vérifiez que votre offre y donne accès. Modèles essayés : %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral refuses real-time transcription with this key (error %@). Check that your plan includes it. Models tried: %@."
+          }
+        }
+      }
+    },
+    "Mo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MB"
+          }
+        }
+      }
+    },
+    "Modèle Mistral": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mistral model"
+          }
+        }
+      }
+    },
+    "Modèle de détection de musique…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music detection model…"
+          }
+        }
+      }
+    },
+    "Modèle de traduction…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation model…"
+          }
+        }
+      }
+    },
+    "Modèle de transcription…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription model…"
+          }
+        }
+      }
+    },
+    "Moteurs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engines"
+          }
+        }
+      }
+    },
+    "Mots à ne pas traduire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Words to keep untranslated"
+          }
+        }
+      }
+    },
+    "Musique": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music"
+          }
+        }
+      }
+    },
+    "Mémoire utilisée par l'app : %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory used by the app: %@"
+          }
+        }
+      }
+    },
+    "Niveau sonore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound level"
+          }
+        }
+      }
+    },
+    "Opacité du fond": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background opacity"
+          }
+        }
+      }
+    },
+    "Options": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options"
+          }
+        }
+      }
+    },
+    "Ouvrir SuperTranslate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open SuperTranslate"
+          }
+        }
+      }
+    },
+    "Partager le texte de la séance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share this session's text"
+          }
+        }
+      }
+    },
+    "Préparation…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing…"
+          }
+        }
+      }
+    },
+    "Quitter SuperTranslate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit SuperTranslate"
+          }
+        }
+      }
+    },
+    "Raccourcit les sous-titres quand la vidéo est accélérée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortens subtitles when the video is sped up."
+          }
+        }
+      }
+    },
+    "Rapide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast"
+          }
+        }
+      }
+    },
+    "Rechercher les mises à jour…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        }
+      }
+    },
+    "Reconnaissance vocale Apple": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Speech Recognition"
+          }
+        }
+      }
+    },
+    "Replacer en bas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to Bottom"
+          }
+        }
+      }
+    },
+    "Réactivité": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responsiveness"
+          }
+        }
+      }
+    },
+    "Réglages…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings…"
+          }
+        }
+      }
+    },
+    "Sous-titres": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitles"
+          }
+        }
+      }
+    },
+    "Sous-titres en direct pour le son de n'importe quelle app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live subtitles for the sound of any app."
+          }
+        }
+      }
+    },
+    "Spécialisé traduction · MLX · GPU · 4 bits": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation-specialized · MLX · GPU · 4-bit"
+          }
+        }
+      }
+    },
+    "Suivre la vitesse de lecture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow playback speed"
+          }
+        }
+      }
+    },
+    "Supprimer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "Sur le disque": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On disk"
+          }
+        }
+      }
+    },
+    "Système": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        }
+      }
+    },
+    "Séparés par des virgules. Ils restent tels quels dans les sous-titres.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separated by commas. They stay as they are in the subtitles."
+          }
+        }
+      }
+    },
+    "Taille": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size"
+          }
+        }
+      }
+    },
+    "Texte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        }
+      }
+    },
+    "Traduction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation"
+          }
+        }
+      }
+    },
+    "Traduction Apple": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Translation"
+          }
+        }
+      }
+    },
+    "Traduire en": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate into"
+          }
+        }
+      }
+    },
+    "Traduit dans la langue choisie, en corrigeant les mots mal compris.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translated into the chosen language, fixing misheard words."
+          }
+        }
+      }
+    },
+    "Transcription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription"
+          }
+        }
+      }
+    },
+    "Type de sous-titres": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitle type"
+          }
+        }
+      }
+    },
+    "Voxtral Realtime (API Mistral)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voxtral Realtime (Mistral API)"
+          }
+        }
+      }
+    },
+    "Zone des sous-titres": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitle area"
+          }
+        }
+      }
+    },
+    "À l'écoute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening"
+          }
+        }
+      }
+    },
+    "À télécharger": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To download"
+          }
+        }
+      }
+    },
+    "Économe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efficient"
+          }
+        }
+      }
+    },
+    "Écoute interrompue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening stopped"
+          }
+        }
+      }
+    },
+    "État": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        }
+      }
+    }
+  }
+}

@@ -42,14 +42,13 @@ public enum MistralError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .missingKey: "Clé d'API Mistral manquante : ajoutez-la dans les réglages."
-        case .http(401, _): "Clé d'API Mistral refusée."
-        case .http(429, _): "Limite de l'API Mistral atteinte, réessayez dans un instant."
-        case .http(let code, let body): "Erreur \(code) de l'API Mistral. \(body.prefix(160))"
-        case .closed(let reason): "Connexion à Mistral interrompue. \(reason)"
+        case .missingKey: String(localized: "Clé d'API Mistral manquante : ajoutez-la dans les réglages.")
+        case .http(401, _): String(localized: "Clé d'API Mistral refusée.")
+        case .http(429, _): String(localized: "Limite de l'API Mistral atteinte, réessayez dans un instant.")
+        case .http(let code, let body): String(localized: "Erreur \(String(code)) de l'API Mistral. \(String(body.prefix(160)))")
+        case .closed(let reason): String(localized: "Connexion à Mistral interrompue. \(reason)")
         case .realtimeRefused(let code, let tried):
-            "Mistral refuse la transcription en temps réel avec cette clé (erreur \(code)). Vérifiez que votre "
-                + "offre y donne accès. Modèles essayés : \(tried.joined(separator: ", "))."
+            String(localized: "Mistral refuse la transcription en temps réel avec cette clé (erreur \(String(code))). Vérifiez que votre offre y donne accès. Modèles essayés : \(tried.joined(separator: ", ")).")
         }
     }
 }

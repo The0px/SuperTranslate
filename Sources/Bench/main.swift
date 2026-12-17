@@ -89,13 +89,18 @@ if let llm = option("--llm").flatMap(TranslatorModel.init(rawValue:)) {
     await translator.setModel(llm, mistralModel: option("--mistral-model"))
 }
 var t0 = Date()
-try await transcriber.load(language: source)
-print(String(format: "ASR chargé en %.1f s — %.0f Mo", -t0.timeIntervalSinceNow, footprintMB()))
+// La traduction seule n'écoute rien : inutile d'attendre le modèle de transcription.
+if !args.contains("--mt") {
+    try await transcriber.load(language: source)
+    print(String(format: "ASR chargé en %.1f s — %.0f Mo", -t0.timeIntervalSinceNow, footprintMB()))
+}
 t0 = Date()
 try await translator.load()
 print(String(format: "LLM chargé en %.1f s — %.0f Mo", -t0.timeIntervalSinceNow, footprintMB()))
 
 if args.contains("--mt") {
+    let kept = Int(option("--context") ?? "0") ?? 0
+    var history: [TranslationPair] = []
     // Traduction seule : une ligne par entrée standard, « … » final = phrase inachevée.
     while let line = readLine(), !line.isEmpty {
         let t = Date()
@@ -109,7 +114,7 @@ if args.contains("--mt") {
         var last = ""
         var first: Double?
         for await partial in try await translator.translate(
-            line, from: source, to: target, isFragment: line.hasSuffix("…"),
+            line, from: source, to: target, context: history, isFragment: line.hasSuffix("…"),
             keeping: (option("--keep") ?? "").split(separator: ",").map(String.init))
         {
             if first == nil { first = -t.timeIntervalSinceNow * 1000 }
@@ -117,14 +122,22 @@ if args.contains("--mt") {
         }
         print(String(format: "1er mot %4.0f ms, total %4.0f ms  %@\n         → %@",
             first ?? 0, -t.timeIntervalSinceNow * 1000, line, last))
+        // Comme la chaîne en direct : les dernières phrases et leur traduction accompagnent la suivante.
+        if kept > 0, !line.hasSuffix("…") {
+            history = Array((history + [TranslationPair(source: line, translation: last)]).suffix(kept))
+        }
     }
-    exit(0)
+    // Sortie immédiate : une génération coupée en cours tourne encore, et la fin normale du programme
+    // détruirait MLX sous ses pieds.
+    fflush(stdout)
+    _exit(0)
 }
 
 let pipeline = LivePipeline(
     segmenter: await transcriber.makeSegmenter(language: source), translator: translator, source: source, target: target)
 if let mode = option("--mode").flatMap(SubtitleMode.init(rawValue:)) { await pipeline.setMode(mode) }
 if args.contains("--boost") { await pipeline.setIsolatesVoice(true) }
+if args.contains("--fixed-speed") { await pipeline.setFollowsSpeed(false) }
 if args.contains("--skip-music") {
     let classifier = AudioClassifier()
     try await classifier.load()

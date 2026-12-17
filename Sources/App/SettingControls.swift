@@ -1,32 +1,24 @@
 import SwiftUI
 
-/// Libellé et valeur sur une ligne, curseur dessous sur toute la largeur.
-struct SliderRow: View {
-    let label: String
+/// Curseur de formulaire avec sa valeur lisible à droite.
+struct ValueSlider: View {
+    let label: LocalizedStringKey
     @Binding var value: Double
     let range: ClosedRange<Double>
-    var step: Double = 1
+    let step: Double
     let unit: String
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text(label).font(Theme.body).foregroundStyle(Theme.ink)
-                Spacer()
-                // `verbatim` : sinon SwiftUI écrit « 1.000 px » avec un séparateur de milliers.
-                Text(verbatim: "\(Int(value.rounded())) \(unit)")
-                    .font(Theme.body)
+        LabeledContent(label) {
+            HStack(spacing: 10) {
+                Slider(value: $value, in: range, step: step) { Text(label) }
+                    .labelsHidden()
+                    .frame(minWidth: 180)
+                Text("\(Int(value.rounded())) \(unit)")
                     .monospacedDigit()
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 48, alignment: .trailing)
             }
-            // Arrondi dans la liaison plutôt que par `step:`, qui hérisse le curseur de graduations.
-            Slider(
-                value: Binding(get: { value }, set: { value = ($0 / step).rounded() * step }),
-                in: range
-            )
-            .controlSize(.small)
-            .accessibilityLabel(label)
-            .accessibilityValue("\(Int(value.rounded())) \(unit)")
         }
     }
 }
@@ -80,62 +72,6 @@ extension Binding where Value == Double {
     }
 }
 
-/// Choix du type de sous-titres, avec ce que chacun implique. Partagé par le menu et les réglages.
-struct ModePicker: View {
-    @ObservedObject var model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Picker("Type de sous-titres", selection: $model.mode) {
-                Text("Transcription").tag(SubtitleMode.transcript)
-                Text("Corrigée").tag(SubtitleMode.corrected)
-                Text("Traduction").tag(SubtitleMode.translation)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            Text(note).font(Theme.small).foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var note: String {
-        switch model.mode {
-        case .transcript: "Le texte entendu, tel quel. Le plus rapide, sans LFM3."
-        case .corrected: "Le texte entendu, relu par LFM3 pour corriger les mots mal compris."
-        case .translation: "Traduit dans la langue choisie, en corrigeant les mots mal compris."
-        }
-    }
-}
-
-/// Interrupteur compact avec son libellé à gauche.
-struct SwitchRow: View {
-    let label: String
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            Text(label).font(Theme.body).foregroundStyle(Theme.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .toggleStyle(.switch)
-        .controlSize(.small)
-    }
-}
-
-/// Libellé à gauche, commande à droite, toujours à la même largeur.
-struct ChoiceRow<Control: View>: View {
-    let label: String
-    @ViewBuilder var control: Control
-
-    var body: some View {
-        HStack {
-            Text(label).font(Theme.body).foregroundStyle(Theme.ink)
-            Spacer()
-            control.labelsHidden().frame(width: 220, alignment: .trailing)
-        }
-    }
-}
-
 /// Choix des moteurs de transcription et de traduction, avec la clé Mistral quand l'un d'eux est en ligne.
 struct EnginePickers: View {
     @ObservedObject var model: AppModel
@@ -151,30 +87,26 @@ struct EnginePickers: View {
     private var usesMistral: Bool { model.transcriberModel.isRemote || model.translatorModel.isRemote }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ChoiceRow(label: "Transcription") {
-                Picker("Moteur de transcription", selection: $model.transcriberModel) {
-                    ForEach(TranscriberModel.allCases) { Text($0.label).tag($0) }
-                }
+        Section {
+            Picker("Transcription", selection: $model.transcriberModel) {
+                ForEach(TranscriberModel.allCases) { Text($0.label).tag($0) }
             }
-            ChoiceRow(label: "Traduction") {
-                Picker("Moteur de traduction", selection: $model.translatorModel) {
-                    ForEach(TranslatorModel.allCases) { Text($0.label).tag($0) }
-                }
+            Picker("Traduction", selection: $model.translatorModel) {
+                ForEach(TranslatorModel.allCases) { Text($0.label).tag($0) }
             }
             if model.translatorModel.isRemote {
-                ChoiceRow(label: "Modèle Mistral") {
-                    Picker("Modèle Mistral", selection: $model.mistralModel) {
-                        ForEach(listedModels, id: \.self) { Text($0).tag($0) }
-                    }
+                Picker("Modèle Mistral", selection: $model.mistralModel) {
+                    ForEach(listedModels, id: \.self) { Text($0).tag($0) }
                 }
             }
-            if usesMistral { MistralKeyField(sent: sent) { keyVersion += 1 } }
+        } header: {
+            Text("Moteurs")
         }
         .task(id: "\(model.translatorModel.isRemote)-\(keyVersion)") {
             guard model.translatorModel.isRemote else { return }
             mistralModels = (try? await MistralModels.chat()).flatMap { $0.isEmpty ? nil : $0 } ?? Self.fallbackModels
         }
+        if usesMistral { MistralKeyField(sent: sent) { keyVersion += 1 } }
     }
 
     /// Le modèle choisi reste dans la liste même si le compte ne le propose plus.
@@ -184,9 +116,9 @@ struct EnginePickers: View {
 
     private var sent: String {
         switch (model.transcriberModel.isRemote, model.translatorModel.isRemote) {
-        case (true, true): "Le son et le texte partent"
-        case (true, false): "Le son part"
-        default: "Le texte transcrit part"
+        case (true, true): String(localized: "Le son et le texte partent sur les serveurs de Mistral. La clé reste dans le trousseau de ce Mac.")
+        case (true, false): String(localized: "Le son part sur les serveurs de Mistral. La clé reste dans le trousseau de ce Mac.")
+        default: String(localized: "Le texte transcrit part sur les serveurs de Mistral. La clé reste dans le trousseau de ce Mac.")
         }
     }
 }
@@ -200,31 +132,27 @@ private struct MistralKeyField: View {
     @State private var hasKey = MistralKey.exists
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Section {
             if hasKey {
-                HStack {
-                    Label("Clé Mistral enregistrée dans le trousseau", systemImage: "lock.fill")
-                        .font(Theme.body)
-                        .foregroundStyle(Theme.ink)
-                    Spacer()
+                LabeledContent {
                     Button("Supprimer", role: .destructive) { save("") }
+                } label: {
+                    Label("Clé enregistrée dans le trousseau", systemImage: "lock.fill")
                 }
             } else {
-                HStack(spacing: 8) {
-                    SecureField("Clé d'API Mistral", text: $key)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { save(key) }
+                SecureField("Clé d'API", text: $key)
+                    .onSubmit { save(key) }
+                LabeledContent("") {
                     Button("Enregistrer") { save(key) }
                         .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            Text("\(sent) sur les serveurs de Mistral. La clé reste dans le trousseau de ce Mac.")
-                .font(Theme.small)
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+        } header: {
+            Text("Mistral")
+        } footer: {
+            Text(sent)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(12)
-        .background(Theme.inset, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
     }
 
     private func save(_ value: String) {

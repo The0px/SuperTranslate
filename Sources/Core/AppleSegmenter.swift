@@ -10,6 +10,12 @@ public protocol Segmenting: Actor {
     func keepTail(_ seconds: Double)
     func append(_ samples: [Float])
     func step() async throws -> SegmenterOutput
+    func setFollowsSpeed(_ enabled: Bool)
+}
+
+extension Segmenting {
+    /// Les moteurs en flux continu rendent leurs phrases eux-mêmes : rien à resserrer.
+    public func setFollowsSpeed(_ enabled: Bool) {}
 }
 
 extension StreamingSegmenter: Segmenting {}
@@ -179,10 +185,10 @@ public enum AppleEngineError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .unsupportedLanguage(let name): "Apple ne transcrit pas cette langue : \(name)."
+        case .unsupportedLanguage(let name): String(localized: "Apple ne transcrit pas cette langue : \(name).")
         case .missingTranslation(let pair):
-            "Langues de traduction Apple à télécharger (\(pair)) : Réglages Système > Général > Langue et région > Langues de traduction."
-        case .modelUnavailable: "Apple Intelligence n'est pas disponible ou pas activé sur ce Mac."
+            String(localized: "Langues de traduction Apple à télécharger (\(pair)) : Réglages Système > Général > Langue et région > Langues de traduction.")
+        case .modelUnavailable: String(localized: "Apple Intelligence n'est pas disponible ou pas activé sur ce Mac.")
         }
     }
 }

@@ -1,6 +1,6 @@
 # SuperTranslate
 
-Sous-titres traduits en direct pour tout son joué sur un Mac : vidéo, appel, direct, podcast. L'app vit dans la barre de menus et affiche les sous-titres par-dessus l'écran.
+Sous-titres traduits en direct pour tout son joué sur un Mac : vidéo, appel, direct, podcast. L'app affiche les sous-titres par-dessus l'écran, garde le texte de la séance dans sa fenêtre et reste accessible depuis la barre de menus. Son interface est en français et en anglais.
 
 ## Installation
 
@@ -8,7 +8,7 @@ Sous-titres traduits en direct pour tout son joué sur un Mac : vidéo, appel, d
 2. Glissez SuperTranslate dans Applications.
 3. Au premier lancement, autorisez l'enregistrement de l'audio du système quand macOS le demande.
 
-Il faut un Mac Apple Silicon sous macOS 26.4 ou plus récent. L'app se met ensuite à jour seule (menu › « Mises à jour… »).
+Il faut un Mac Apple Silicon sous macOS 26.4 ou plus récent. L'app se met ensuite à jour seule (menu SuperTranslate › « Rechercher les mises à jour… »).
 
 ## Moteurs
 
@@ -17,7 +17,7 @@ Chaque rôle se choisit dans Réglages › Moteurs.
 | Rôle | Sur le Mac | En ligne |
 |---|---|---|
 | Transcription | Cohere Transcribe 2.0 Nano, Cohere Transcribe 2.0, reconnaissance vocale d'Apple | Voxtral Realtime (API Mistral) |
-| Traduction et correction | LFM3-1.7B, traduction d'Apple | Modèles de texte Mistral (API) |
+| Traduction et correction | Hy-MT3 1.8B (par défaut), LFM3-1.7B, traduction d'Apple | Modèles de texte Mistral (API) |
 
 Les modèles locaux sont téléchargés depuis Hugging Face à la première utilisation et libérés de la mémoire quand ils ne servent pas. Avec les moteurs Mistral, le son ou le texte part sur les serveurs de Mistral ; la clé d'API est gardée dans le trousseau du Mac.
 

@@ -11,6 +11,9 @@ public struct SegmenterOutput: Sendable {
     public var isWordless = false
     /// Aucun son : ni parole ni musique.
     public var isSilent = false
+    /// Mots par seconde dans l'audio en attente, `nil` si le moteur ne le mesure pas. Une voix parlée
+    /// dépasse deux mots par seconde, un chant reste en dessous.
+    public var wordRate: Double?
 }
 
 /// Découpe un flux audio continu en phrases stables.
@@ -37,6 +40,21 @@ public actor StreamingSegmenter {
     private let hardLimit = 10.0
     /// Fenêtre maximale de l'encodeur (35 s), avec de la marge.
     private let maxBuffer = 30.0
+
+    /// Débit de parole lissé, en mots par seconde ; 0 tant qu'il n'a pas été mesuré.
+    private var pace = 0.0
+    private var followsSpeed = true
+    /// Débit d'une parole soutenue à vitesse normale (≈ 190 mots par minute).
+    private static let normalPace = 3.2
+
+    /// 1 à vitesse normale, moins quand la vidéo est accélérée. Toutes les durées de la découpe se
+    /// resserrent d'autant : un sous-titre garde le même nombre de mots, et une pause deux fois plus
+    /// courte reste une pause.
+    private var tempo: Double {
+        followsSpeed && pace > Self.normalPace ? max(0.4, Self.normalPace / pace) : 1
+    }
+
+    public func setFollowsSpeed(_ enabled: Bool) { followsSpeed = enabled }
 
     public init(transcriber: Transcriber, language: SourceLanguage) {
         self.transcriber = transcriber
@@ -91,8 +109,15 @@ public actor StreamingSegmenter {
 
         let snapshot = buffer
         let duration = Double(snapshot.count) / sr
-        let transcript = try await transcriber.transcribe(snapshot, language: language)
-        let tokens = Self.align(transcript)
+        // Parole accélérée : le modèle l'entend ralentie à son débit d'origine, puis les temps des mots
+        // sont ramenés à ceux du tampon.
+        let stretch = tempo < 0.9 ? tempo : 1
+        let heard = stretch < 1 ? TimeStretch.slow(snapshot, rate: stretch) : snapshot
+        let transcript = try await transcriber.transcribe(heard, language: language)
+        var tokens = Self.align(transcript)
+        if stretch < 1 {
+            tokens = tokens.map { Token(text: $0.text, start: $0.start.map { $0 * stretch }, end: $0.end.map { $0 * stretch }) }
+        }
         // Moins d'un mot toutes les deux secondes sur un son continu : ce n'est pas de la parole. Sur de
         // la musique, le modèle invente volontiers un « Thank you » isolé.
         let sparse = duration >= 3 && Double(tokens.count) < duration * 0.5
@@ -106,6 +131,15 @@ public actor StreamingSegmenter {
             return out
         }
 
+        // Musique ou silence avant le premier mot : ce temps ne compte pas dans la longueur de la phrase,
+        // sinon une voix qui démarre après une intro est coupée au bout de deux secondes.
+        let lead = max(0, (tokens.first?.start ?? 0) - 0.5)
+        let spoken = duration - lead
+        out.wordRate = Double(tokens.count) / max(spoken, 1)
+        // Mesuré sur deux secondes au moins : trois mots en une demi-seconde ne disent rien du débit.
+        if spoken >= 2, let rate = out.wordRate { pace = pace == 0 ? rate : pace * 0.8 + rate * 0.2 }
+        let tempo = tempo
+
         // Calculé avant toute mise à jour de `previous`.
         var agreed = 0
         while agreed < tokens.count, agreed < previous.count,
@@ -114,13 +148,13 @@ public actor StreamingSegmenter {
 
         // Un bout de phrase court attend une pause deux fois plus longue : quelqu'un qui parle lentement
         // s'arrête au milieu de ses phrases, et les couper là prive la transcription de son contexte.
-        let pause = duration > clauseLimit ? trailingSilence : trailingSilence * 2
+        let pause = (spoken > clauseLimit * tempo ? trailingSilence : trailingSilence * 2) * tempo
         let silentTail = Self.rms(snapshot.suffix(Int(pause * sr))) < silenceRMS
         var cut: (index: Int, time: Double)?
 
         if silentTail {
             cut = (tokens.count - 1, duration - 0.2)
-        } else if let i = commitIndex(tokens: tokens, duration: duration) {
+        } else if let i = commitIndex(tokens: tokens, duration: duration, spoken: spoken, tempo: tempo) {
             let next = i + 1 < tokens.count ? tokens[i + 1].start : nil
             let end = tokens[i].end ?? duration
             cut = (i, next.map { ($0 + end) / 2 } ?? end + 0.1)
@@ -139,6 +173,8 @@ public actor StreamingSegmenter {
             previous = tokens.map { Self.normalize($0.text) }
             lastPartial = Self.join(tokens.map(\.text))
             out.stable = Self.join(tokens.prefix(agreed).map(\.text))
+            // L'intro ne sera jamais validée : inutile de la retranscrire à chaque passe.
+            if lead > 1 { buffer.removeFirst(min(buffer.count, Int(lead * sr))) }
         }
         out.partial = lastPartial
         return out
@@ -146,30 +182,37 @@ public actor StreamingSegmenter {
 
     // MARK: - Décision de validation
 
-    private func commitIndex(tokens: [Token], duration: Double) -> Int? {
+    /// `duration` : longueur du tampon, pour juger l'ancienneté d'un mot. `spoken` : longueur depuis le
+    /// premier mot, pour juger celle de la phrase.
+    private func commitIndex(tokens: [Token], duration: Double, spoken: Double, tempo: Double) -> Int? {
         // Seul le préfixe identique à l'hypothèse précédente est considéré comme stable.
         var agreed = 0
         while agreed < tokens.count, agreed < previous.count,
             Self.normalize(tokens[agreed].text) == previous[agreed]
         { agreed += 1 }
-        if duration > hardLimit { agreed = tokens.count }
+        if spoken > hardLimit * tempo { agreed = tokens.count }
 
-        func last(where predicate: (Token) -> Bool, margin: Double, minWords: Int) -> Int? {
+        func last(where predicate: (Int, Token) -> Bool, margin: Double, minWords: Int) -> Int? {
             var i = min(agreed, tokens.count) - 1
             while i >= minWords - 1 {
                 let t = tokens[i]
-                if let end = t.end, end <= duration - margin, predicate(t) { return i }
+                if let end = t.end, end <= duration - margin * tempo, predicate(i, t) { return i }
                 i -= 1
             }
             return nil
         }
 
-        if let i = last(where: { Self.endsSentence($0.text) }, margin: confirmMargin, minWords: 3) { return i }
-        guard duration > clauseLimit else { return nil }
-        if let i = last(where: { Self.endsClause($0.text) }, margin: 0.6, minWords: 4) { return i }
-        guard duration > softLimit else { return nil }
+        // Le modèle termine toujours son texte par un point, même en pleine phrase : celui du dernier
+        // mot ne compte que si un autre mot l'a suivi, ou si rien n'est venu depuis plus d'une seconde.
+        let confirmed: (Int, Token) -> Bool = { i, t in
+            Self.endsSentence(t.text) && (i < tokens.count - 1 || (t.end ?? duration) <= duration - 1.2 * tempo)
+        }
+        if let i = last(where: confirmed, margin: confirmMargin, minWords: 3) { return i }
+        guard spoken > clauseLimit * tempo else { return nil }
+        if let i = last(where: { Self.endsClause($1.text) }, margin: 0.6, minWords: 4) { return i }
+        guard spoken > softLimit * tempo else { return nil }
         // Ni point ni virgule : on coupe là où le texte est assez ancien pour être fiable.
-        return last(where: { _ in true }, margin: 1.5, minWords: 4)
+        return last(where: { _, _ in true }, margin: 1.5, minWords: 4)
     }
 
     // MARK: - Outils

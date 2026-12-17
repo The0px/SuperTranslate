@@ -1,6 +1,15 @@
 import FluidAudio
 import Foundation
 
+enum LanguageName {
+    /// Nom d'une langue dans celle de l'interface, fourni par le système : rien à traduire à la main.
+    static func of(_ code: String) -> String {
+        let locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "fr")
+        let name = locale.localizedString(forLanguageCode: code) ?? code
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
+}
+
 /// Langue parlée dans l'audio. `auto` laisse Cohere Transcribe la détecter.
 public enum SourceLanguage: String, CaseIterable, Identifiable, Sendable {
     case auto, en, fr, de, es, it, pt, nl, pl, el, ar, ja, zh, vi, ko
@@ -8,23 +17,7 @@ public enum SourceLanguage: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 
     public var label: String {
-        switch self {
-        case .auto: return "Détection automatique"
-        case .en: return "Anglais"
-        case .fr: return "Français"
-        case .de: return "Allemand"
-        case .es: return "Espagnol"
-        case .it: return "Italien"
-        case .pt: return "Portugais"
-        case .nl: return "Néerlandais"
-        case .pl: return "Polonais"
-        case .el: return "Grec"
-        case .ar: return "Arabe"
-        case .ja: return "Japonais"
-        case .zh: return "Chinois"
-        case .vi: return "Vietnamien"
-        case .ko: return "Coréen"
-        }
+        self == .auto ? String(localized: "Détection automatique") : LanguageName.of(rawValue)
     }
 
     /// Région par défaut de chaque langue, pour les moteurs Apple.
@@ -73,32 +66,13 @@ public enum SourceLanguage: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Langue des sous-titres : celles que LFM3 sait écrire.
+/// Langue des sous-titres.
 public enum TargetLanguage: String, CaseIterable, Identifiable, Sendable {
     case fr, en, es, de, it, pt, pl, ru, ar, zh, ja, ko, vi, th, id, hi
 
     public var id: String { rawValue }
 
-    public var label: String {
-        switch self {
-        case .fr: return "Français"
-        case .en: return "Anglais"
-        case .es: return "Espagnol"
-        case .de: return "Allemand"
-        case .it: return "Italien"
-        case .pt: return "Portugais"
-        case .pl: return "Polonais"
-        case .ru: return "Russe"
-        case .ar: return "Arabe"
-        case .zh: return "Chinois"
-        case .ja: return "Japonais"
-        case .ko: return "Coréen"
-        case .vi: return "Vietnamien"
-        case .th: return "Thaï"
-        case .id: return "Indonésien"
-        case .hi: return "Hindi"
-        }
-    }
+    public var label: String { LanguageName.of(rawValue) }
 
     var englishName: String {
         switch self {

@@ -4,6 +4,8 @@ options:
   deploymentTarget:
     macOS: "26.4"
   createIntermediateGroups: true
+  # Menus et libellés du système en français, comme le reste de l'app.
+  developmentLanguage: fr
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -14,7 +16,7 @@ settings:
     CODE_SIGN_IDENTITY: "-"
     ENABLE_HARDENED_RUNTIME: NO
     # Version et numéro de build : remplacés par scripts/release.sh à chaque publication.
-    MARKETING_VERSION: "1.0.1"
+    MARKETING_VERSION: "1.0.3"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   # Révision figée : le décodeur v5 de Cohere Transcribe 2.0 Nano n'est pas encore dans une version publiée.
@@ -78,7 +80,8 @@ targets:
         SUPublicEDKey: "UFTKvB8VkXqAffHhTvrnCQK5Iis+aAlmE5FRIg26Iz8="
         SUEnableAutomaticChecks: true
         CFBundleIconFile: AppIcon
-        LSUIElement: true
+        CFBundleDevelopmentRegion: fr
+        CFBundleLocalizations: [fr, en]
         LSMinimumSystemVersion: "26.4"
         NSSpeechRecognitionUsageDescription: SuperTranslate peut transcrire le son de votre Mac avec la reconnaissance vocale d'Apple, sur votre machine.
         NSAudioCaptureUsageDescription: SuperTranslate écoute le son de votre Mac pour le transcrire et le traduire en sous-titres. Tout reste sur votre machine.

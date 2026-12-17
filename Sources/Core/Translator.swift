@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 import HuggingFace
 import MLX
 import MLXHuggingFace
@@ -11,36 +12,49 @@ public struct TranslationPair: Sendable {
     public let translation: String
 }
 
-/// LFM3-1.7B en MLX 4 bits (≈ 1 Go), sur le GPU.
 /// Les moteurs de traduction et de correction au choix.
 public enum TranslatorModel: String, CaseIterable, Identifiable, Sendable {
-    case lfm3, apple, mistral
+    case hymt, lfm3, apple, mistral
 
     public var id: String { rawValue }
 
     public var label: String {
         switch self {
         case .lfm3: "LFM3-1.7B (local)"
-        case .apple: "Apple (intégré à macOS)"
-        case .mistral: "Mistral (API)"
+        case .hymt: String(localized: "Hy-MT3 1.8B (local, traduction)")
+        case .apple: String(localized: "Apple (intégré à macOS)")
+        case .mistral: String(localized: "Mistral (API)")
         }
     }
 
     /// Vrai si le texte quitte le Mac.
     public var isRemote: Bool { self == .mistral }
 
-    /// Dossier du modèle local ; `nil` pour Apple (modèles du système) et Mistral (en ligne).
+    /// Vrai pour les modèles MLX chargés sur le GPU de ce Mac.
+    public var isLocal: Bool { repository != nil }
+
+    /// Dépôt Hugging Face du modèle local, en MLX 4 bits (≈ 1 Go) ; `nil` pour Apple et Mistral.
+    public var repository: String? {
+        switch self {
+        case .lfm3: "LiquidAI/LFM3-1.7B-MLX-4bit"
+        case .hymt: "netprojects/Hy-MT3-1.8B-MLX-4bit"
+        case .apple, .mistral: nil
+        }
+    }
+
+    /// Dossier du modèle local dans le cache Hugging Face.
     public var directory: URL? {
-        self == .lfm3
-            ? FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent(".cache/huggingface/hub/models--LiquidAI--LFM3-1.7B-MLX-4bit", isDirectory: true)
-            : nil
+        repository.map {
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                ".cache/huggingface/hub/models--" + $0.replacingOccurrences(of: "/", with: "--"), isDirectory: true)
+        }
     }
 }
 
 public actor Translator {
-    private let modelID: String
-    private var backend = TranslatorModel.lfm3
+    /// Modèle imposé par l'outil de mesure ; sinon celui du moteur choisi.
+    private let forcedID: String?
+    private var backend = TranslatorModel.hymt
     /// Identifiant du modèle Mistral appelé par l'API.
     private var mistralModel = "mistral-small-latest"
     private var remoteReady = false
@@ -65,8 +79,8 @@ public actor Translator {
         }
     }
 
-    public init(modelID: String = "LiquidAI/LFM3-1.7B-MLX-4bit") {
-        self.modelID = modelID
+    public init(modelID: String? = nil) {
+        forcedID = modelID
     }
 
     /// Changer de moteur libère le modèle local : il se rechargera au prochain besoin.
@@ -78,7 +92,7 @@ public actor Translator {
     }
 
     public func load(progress: (@Sendable (Double) -> Void)? = nil) async throws {
-        if backend != .lfm3 {
+        guard let repository = backend.repository else {
             if backend == .mistral, !MistralKey.exists { throw MistralError.missingKey }
             lastUse = Date()
             remoteReady = true
@@ -92,11 +106,11 @@ public actor Translator {
             // Dépôt public : aucun jeton, sinon un jeton Hugging Face expiré sur la machine fait échouer le téléchargement.
             from: #hubDownloader(HubClient(host: HubClient.defaultHost, tokenProvider: .none)),
             using: #huggingFaceTokenizerLoader(),
-            configuration: ModelConfiguration(id: modelID)
+            configuration: ModelConfiguration(id: forcedID ?? repository)
         ) { p in progress?(p.fractionCompleted) }
     }
 
-    public var isLoaded: Bool { backend == .lfm3 ? container != nil : remoteReady }
+    public var isLoaded: Bool { backend.isLocal ? container != nil : remoteReady }
 
     public func unload() {
         remoteReady = false
@@ -137,25 +151,46 @@ public actor Translator {
             recognition: when a word is clearly misheard, translate the word the speaker most likely said, \
             judging from the context. Words written between ⟦ and ⟧ must be copied exactly, brackets included.
             """
+        // Hy-MT3 a été entraîné sur ses propres gabarits de consigne, sans consigne système ni exemples.
+        let native = backend == .hymt
         // Le texte entre guillemets est traité comme une donnée : sans eux, le modèle répond aux questions.
         func request(_ text: String) -> String { "Translate into \(language): «\(text)»" }
 
         typealias Message = [String: any Sendable]
         @Sendable func message(_ role: String, _ content: String) -> Message { ["role": role, "content": content] }
 
-        var turns: [Message] = [message("system", system)]
+        var turns: [Message] = native ? [] : [message("system", system)]
         // Sans exemples, un petit modèle répond aux questions au lieu de les traduire.
-        var pairs = Self.examples[target] ?? []
+        var pairs = Self.examples(for: target)
+        // L'exemple de phrase inachevée ne sert qu'aux brouillons : montré devant une phrase finie, il pousse
+        // le modèle à la laisser en suspens (« La capitale de l'Australie est… »). Il passe donc juste avant
+        // la demande d'un brouillon, après la partie commune dont le calcul est gardé.
+        let unfinished = pairs.filter { $0.source.hasSuffix("…") }
+        pairs.removeAll { $0.source.hasSuffix("…") }
         if !terms.isEmpty, let example = Self.markedExamples[target] { pairs.append(example) }
-        for pair in pairs + context {
-            turns.append(message("user", request(pair.source)))
-            turns.append(message("assistant", pair.translation))
+        // Réponse encadrée de guillemets, comme la demande : le modèle local n'écrit que l'intérieur, et le
+        // guillemet fermant arrête la génération. Il ne peut ni commenter avant, ni continuer après.
+        let framed = backend.isLocal && !native
+        func exchange(_ pair: TranslationPair) -> [Message] {
+            [message("user", native ? Self.nativeRequest(pair.source, into: language) : request(pair.source)),
+             message("assistant", framed ? "«\(pair.translation)»" : pair.translation)]
         }
+        // Les phrases précédentes restent des échanges passés : glissées dans la consigne comme « contexte »,
+        // Hy-MT3 en recopie des morceaux dans la traduction.
+        turns += ((native ? [] : pairs) + context).flatMap(exchange)
         let prefix = turns
-        let marked = Self.mark(terms, in: isFragment ? Self.fragment(text) : text)
-        let last = message("user", request(marked))
+        let tail = !native && isFragment ? unfinished.flatMap(exchange) : []
+        let piece = isFragment ? Self.fragment(text) : text
+        // Langue parlée nommée : sans elle, « On a tout repris » est lu comme de l'anglais.
+        let spoken = source.englishName ?? Self.spokenLanguage(of: text)
+        let last = message(
+            "user",
+            native
+                ? Self.nativeRequest(piece, from: spoken, into: language, keeping: terms)
+                : request(Self.mark(terms, in: piece)))
         let words = text.split(whereSeparator: \.isWhitespace).count
-        let maxTokens = min(320, max(48, text.count / 2 + words * 2))
+        // Large : le cyrillique, l'arabe ou le thaï coûtent bien plus de jetons par mot que le français.
+        let maxTokens = min(400, max(64, Self.width(text) + words * 3))
 
         if backend == .mistral {
             let turns = (prefix + [last]).map { $0.compactMapValues { $0 as? String } }
@@ -169,10 +204,10 @@ public actor Translator {
         guard let container else { throw TranslatorError.notLoaded }
         // Le gabarit de LFM3 active le raisonnement par défaut : inutile ici et coûteux en latence.
         let extra: [String: any Sendable] = ["enable_thinking": false]
+        // Pénalité de répétition conseillée par chaque modèle ; sans tirage au sort, pour qu'un brouillon
+        // et sa version finale ne se contredisent pas.
         let parameters = GenerateParameters(
-            maxTokens: maxTokens,
-            temperature: 0,
-            repetitionPenalty: 1.05)
+            maxTokens: maxTokens, temperature: 0, repetitionPenalty: native ? 1.05 : 1.1, repetitionContextSize: 64)
 
         // Consigne, exemples et phrases précédentes ne changent pas d'un brouillon à l'autre : leur calcul
         // est gardé, et chaque demande ne paie que ses propres jetons.
@@ -180,13 +215,13 @@ public actor Translator {
         let cached = promptCache?.key == key ? promptCache : nil
         let (generation, entry) = try await container.perform { context -> (AsyncStream<Generation>, PromptCache?) in
             let tokenizer = context.tokenizer
-            func tokens(_ final: Message) throws -> [Int] {
-                try tokenizer.applyChatTemplate(messages: prefix + [final], tools: nil, additionalContext: extra)
+            func tokens(_ final: [Message]) throws -> [Int] {
+                try tokenizer.applyChatTemplate(messages: prefix + final, tools: nil, additionalContext: extra)
             }
             var entry = cached
             if entry == nil {
                 // Ce que deux demandes différentes ont en commun est exactement la partie réutilisable.
-                let (a, b) = (try tokens(message("user", "A")), try tokens(message("user", "Z")))
+                let (a, b) = (try tokens([message("user", "A")]), try tokens([message("user", "Z")]))
                 var shared = 0
                 while shared < min(a.count, b.count), a[shared] == b[shared] { shared += 1 }
                 if shared > 8 {
@@ -196,9 +231,10 @@ public actor Translator {
                     entry = PromptCache(key: key, tokens: Array(a[..<shared]), cache: cache)
                 }
             }
-            var prompt = try tokens(last)
+            var prompt = try tokens(tail + [last])
             // Début de réponse imposé : le modèle n'écrit que la suite.
-            if let continuing { prompt += tokenizer.encode(text: continuing, addSpecialTokens: false) }
+            let start = (framed ? "«" : "") + (continuing ?? "")
+            if !start.isEmpty { prompt += tokenizer.encode(text: start, addSpecialTokens: false) }
             if let entry, prompt.count > entry.tokens.count, prompt.starts(with: entry.tokens) {
                 let rest = Array(prompt[entry.tokens.count...])
                 let stream = try MLXLMCommon.generate(
@@ -243,6 +279,7 @@ public actor Translator {
                         }
                         let output = clean(raw)
                         if let end = endOfTranslation(output, raw: raw, source: source, isFragment: isFragment) {
+                            LivePipeline.trace("sortie arrêtée : « \(raw) »")
                             continuation.yield(String(output[..<end]).trimmingCharacters(in: CharacterSet(charactersIn: " \u{00A0}\u{202F}«»")))
                             break
                         }
@@ -255,6 +292,26 @@ public actor Translator {
         }
     }
 
+
+    /// Consigne de Hy-MT3, mot pour mot celle de sa fiche, avec son lexique pour les mots à garder.
+    static func nativeRequest(_ text: String, from origin: String? = nil, into language: String, keeping terms: [String] = []) -> String {
+        let kept = terms.filter { text.localizedCaseInsensitiveContains($0) }
+        let glossary = kept.isEmpty
+            ? ""
+            : "Reference the following translations:\n" + kept.map { "\($0) translates to \($0)" }.joined(separator: "\n") + "\n\n"
+        return glossary + "Translate the following \(origin.map { "\($0) " } ?? "")text into \(language). Note that you should "
+            + "only output the translated result without any additional explanation:\n\n\(text)"
+    }
+
+    /// Langue d'un texte, en anglais, quand le système la reconnaît sans hésiter. Une phrase courte ou
+    /// ambiguë ne nomme rien : une langue fausse dans la consigne ferait plus de mal que son absence.
+    static func spokenLanguage(of text: String) -> String? {
+        guard text.count >= 16 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        guard let (language, confidence) = recognizer.languageHypotheses(withMaximum: 1).first, confidence > 0.8 else { return nil }
+        return Locale(identifier: "en").localizedString(forLanguageCode: language.rawValue)
+    }
 
     /// Recolle un début imposé et la suite renvoyée par l'API. Selon le modèle, la réponse continue le
     /// début (souvent sans l'espace qui la sépare du dernier mot) ou l'ignore et reprend toute la phrase.
@@ -281,15 +338,56 @@ public actor Translator {
             }
         }
         // Marques d'un commentaire : note entre parenthèses, tiret d'incise, guillemet refermé.
-        for (mark, inSource) in [(" (", "("), (" — ", "—"), (" – ", "–"), ("\"", "\""), ("» ", "»")]
+        // Pas le tiret : le russe l'emploie comme verbe « être », et le guillemet fermant arrête déjà les ajouts.
+        for (mark, inSource) in [(" (", "("), ("\"", "\""), ("»", "»"), ("」", "」"), ("』", "』"), ("”", "”")]
         where !source.contains(inSource) {
             if let r = output.range(of: mark) { cuts.append(r.lowerBound) }
         }
         if !source.contains("»"), raw.contains("»"), cuts.isEmpty { cuts.append(output.endIndex) }
+        // Plus de phrases que l'original : le modèle a enchaîné sur un commentaire (« Wait, let me… »).
+        if !isFragment, let extra = Self.endOfSentence(Self.sentenceCount(source), in: output) { cuts.append(extra) }
         // Une traduction deux fois plus longue que l'original n'en est plus une.
-        let limit = source.count * 2 + 24
+        let limit = width(source) * 2 + 24
         if output.count > limit { cuts.append(output.index(output.startIndex, offsetBy: limit)) }
         return cuts.min()
+    }
+
+    /// Le japonais, le chinois et le coréen n'ont pas d'espaces, et leurs phrases se ferment par « 。？！ ».
+    private static func sentenceCount(_ text: String) -> Int {
+        let wide = text.filter { "。？！".contains($0) }.count
+        return max(1, wide + text.split(separator: " ").filter { ".?!".contains($0.last ?? " ") }.count)
+    }
+
+    /// Longueur du texte comptée en lettres latines : un idéogramme, un kana ou une syllabe coréenne dit
+    /// autant que trois lettres, et sans cela une phrase japonaise voit sa traduction coupée en plein milieu.
+    static func width(_ text: String) -> Int {
+        text.unicodeScalars.reduce(0) { total, scalar in
+            let wide = (0x3040...0x30FF).contains(scalar.value) || (0x3400...0x9FFF).contains(scalar.value)
+                || (0xAC00...0xD7AF).contains(scalar.value)
+            return total + (wide ? 3 : 1)
+        }
+    }
+
+    /// Fin de la `count`-ième phrase si du texte la suit. Un point ne compte qu'après un mot d'au moins
+    /// trois lettres et devant une majuscule, pour ne pas couper sur « M. » ou « etc. ».
+    private static func endOfSentence(_ count: Int, in text: String) -> String.Index? {
+        var seen = 0
+        var word = 0
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            let next = text.index(after: index)
+            if ".?!".contains(character), word >= 3 || character != ".", next < text.endIndex, text[next] == " " {
+                let after = text.index(after: next)
+                if after < text.endIndex, text[after].isUppercase {
+                    seen += 1
+                    if seen == count { return next }
+                }
+            }
+            if character.isLetter { word += 1 } else if !".?!".contains(character) { word = 0 }
+            index = next
+        }
+        return nil
     }
 
     /// Montre au modèle qu'un mot entre crochets se recopie, crochets compris.
@@ -318,6 +416,11 @@ public actor Translator {
     public func correct(_ text: String, in language: SourceLanguage = .auto, context: [String] = []) async throws -> String {
         lastUse = Date()
         if backend == .apple { return try await apple.correct(text, in: language) }
+        // Hy-MT3 ne sait que traduire : il relit donc la phrase en la « traduisant » dans sa propre langue,
+        // ce qui demande de connaître cette langue.
+        let native = backend == .hymt && forcedID == nil
+        let name = language.englishName ?? Self.spokenLanguage(of: text)
+        if native, name == nil { return text }
         let spoken = language.englishName.map { " in \($0)" } ?? ""
         let system = """
             You fix speech recognition errors. The user sends one sentence\(spoken) transcribed automatically from \
@@ -341,15 +444,16 @@ public actor Translator {
             // Libéré après une période sans parole : il revient en moins d'une seconde depuis le disque.
             if container == nil { try await load() }
             guard let container else { throw TranslatorError.notLoaded }
-            var messages: [Chat.Message] = [.system(system)]
-            for (wrong, right) in Self.corrections {
+            var messages: [Chat.Message] = native ? [] : [.system(system)]
+            for (wrong, right) in native ? [] : Self.corrections {
                 messages.append(.user("«\(wrong)»"))
                 messages.append(.assistant(right))
             }
-            messages.append(.user(question))
+            messages.append(.user(native ? Self.nativeRequest(text, from: name, into: name ?? "") : question))
             let input = UserInput(chat: messages, additionalContext: ["enable_thinking": false])
             let prepared = try await container.prepare(input: input)
-            let parameters = GenerateParameters(maxTokens: text.count / 2 + 32, temperature: 0)
+            let parameters = GenerateParameters(
+                maxTokens: Self.width(text) / 2 + 32, temperature: 0, repetitionPenalty: native ? 1.05 : nil)
             for await event in try await container.generate(input: prepared, parameters: parameters) {
                 if case .chunk(let chunk) = event { raw += chunk }
             }
@@ -380,33 +484,100 @@ public actor Translator {
         return trimmed + "…"
     }
 
-    /// Question factuelle, ordre direct, phrase inachevée : les trois cas où le modèle sort de son rôle.
-    private static let examples: [TargetLanguage: [TranslationPair]] = [
+    /// Question factuelle, ordre direct, phrase inachevée, simple constat : les cas où un petit modèle sort
+    /// de son rôle (il répond, obéit, complète ou recopie). Les mêmes cinq phrases dans chaque langue.
+    private static let exampleSources = [
+        "What time is it in Tokyo right now?",
+        "Write down your name and send it to me.",
+        "I think the most important thing here is…",
+        "How many people live in Canada?",
+        "We tested it last week and it worked better than expected.",
+    ]
+
+    private static let exampleTranslations: [TargetLanguage: [String]] = [
         .fr: [
-            .init(source: "What time is it in Tokyo right now?", translation: "Quelle heure est-il à Tokyo en ce moment ?"),
-            .init(source: "Write down your name and send it to me.", translation: "Notez votre nom et envoyez-le-moi."),
-            .init(source: "I think the most important thing here is…", translation: "Je pense que le plus important ici, c'est…"),
-            .init(source: "How many people live in Canada?", translation: "Combien de personnes vivent au Canada ?"),
-        ],
-        .en: [
-            .init(source: "Quelle heure est-il à Tokyo en ce moment ?", translation: "What time is it in Tokyo right now?"),
-            .init(source: "Notez votre nom et envoyez-le-moi.", translation: "Write down your name and send it to me."),
-            .init(source: "Je pense que le plus important ici, c'est…", translation: "I think the most important thing here is…"),
-            .init(source: "Combien de personnes vivent au Canada ?", translation: "How many people live in Canada?"),
+            "Quelle heure est-il à Tokyo en ce moment ?", "Notez votre nom et envoyez-le-moi.",
+            "Je pense que le plus important ici, c'est…", "Combien de personnes vivent au Canada ?",
+            "Nous l'avons testé la semaine dernière et il a fonctionné mieux que prévu.",
         ],
         .es: [
-            .init(source: "What time is it in Tokyo right now?", translation: "¿Qué hora es en Tokio ahora mismo?"),
-            .init(source: "Write down your name and send it to me.", translation: "Anote su nombre y envíemelo."),
-            .init(source: "I think the most important thing here is…", translation: "Creo que lo más importante aquí es…"),
-            .init(source: "How many people live in Canada?", translation: "¿Cuántas personas viven en Canadá?"),
+            "¿Qué hora es en Tokio ahora mismo?", "Anote su nombre y envíemelo.",
+            "Creo que lo más importante aquí es…", "¿Cuántas personas viven en Canadá?",
+            "Lo probamos la semana pasada y funcionó mejor de lo esperado.",
         ],
         .de: [
-            .init(source: "What time is it in Tokyo right now?", translation: "Wie spät ist es gerade in Tokio?"),
-            .init(source: "Write down your name and send it to me.", translation: "Schreiben Sie Ihren Namen auf und schicken Sie ihn mir."),
-            .init(source: "I think the most important thing here is…", translation: "Ich denke, das Wichtigste hier ist…"),
-            .init(source: "How many people live in Canada?", translation: "Wie viele Menschen leben in Kanada?"),
+            "Wie spät ist es gerade in Tokio?", "Schreiben Sie Ihren Namen auf und schicken Sie ihn mir.",
+            "Ich denke, das Wichtigste hier ist…", "Wie viele Menschen leben in Kanada?",
+            "Wir haben es letzte Woche getestet und es hat besser funktioniert als erwartet.",
+        ],
+        .it: [
+            "Che ore sono a Tokyo in questo momento?", "Scriva il suo nome e me lo mandi.",
+            "Penso che la cosa più importante qui sia…", "Quante persone vivono in Canada?",
+            "L'abbiamo provato la settimana scorsa e ha funzionato meglio del previsto.",
+        ],
+        .pt: [
+            "Que horas são em Tóquio agora?", "Escreva o seu nome e envie-o para mim.",
+            "Acho que o mais importante aqui é…", "Quantas pessoas vivem no Canadá?",
+            "Testamos isso na semana passada e funcionou melhor do que o esperado.",
+        ],
+        .pl: [
+            "Która godzina jest teraz w Tokio?", "Zapisz swoje imię i wyślij mi je.",
+            "Myślę, że najważniejsze tutaj jest…", "Ilu ludzi mieszka w Kanadzie?",
+            "Przetestowaliśmy to w zeszłym tygodniu i działało lepiej, niż się spodziewaliśmy.",
+        ],
+        .ru: [
+            "Который сейчас час в Токио?", "Запишите своё имя и отправьте его мне.",
+            "Я думаю, что самое главное здесь…", "Сколько людей живёт в Канаде?",
+            "Мы протестировали это на прошлой неделе, и оно сработало лучше, чем ожидалось.",
+        ],
+        .ar: [
+            "كم الساعة الآن في طوكيو؟", "اكتب اسمك وأرسله إليّ.",
+            "أعتقد أن أهم شيء هنا هو…", "كم عدد الأشخاص الذين يعيشون في كندا؟",
+            "اختبرناه الأسبوع الماضي وكان أداؤه أفضل من المتوقع.",
+        ],
+        .zh: [
+            "东京现在几点了？", "写下你的名字，然后发给我。",
+            "我认为这里最重要的是…", "加拿大有多少人口？",
+            "我们上周测试了它，效果比预期的好。",
+        ],
+        .ja: [
+            "東京は今何時ですか？", "名前を書いて、私に送ってください。",
+            "ここで一番大事なのは…", "カナダには何人住んでいますか？",
+            "先週テストしてみたところ、予想以上にうまくいきました。",
+        ],
+        .ko: [
+            "지금 도쿄는 몇 시인가요?", "이름을 적어서 저에게 보내 주세요.",
+            "여기서 가장 중요한 것은…", "캐나다에는 몇 명이 살고 있나요?",
+            "지난주에 테스트해 봤는데 예상보다 잘 작동했습니다.",
+        ],
+        .vi: [
+            "Bây giờ ở Tokyo là mấy giờ?", "Hãy viết tên của bạn và gửi cho tôi.",
+            "Tôi nghĩ điều quan trọng nhất ở đây là…", "Có bao nhiêu người sống ở Canada?",
+            "Chúng tôi đã thử nghiệm nó vào tuần trước và nó hoạt động tốt hơn mong đợi.",
+        ],
+        .th: [
+            "ตอนนี้ที่โตเกียวกี่โมงแล้ว", "เขียนชื่อของคุณแล้วส่งมาให้ฉัน",
+            "ฉันคิดว่าสิ่งที่สำคัญที่สุดตรงนี้คือ…", "มีคนอาศัยอยู่ในแคนาดากี่คน",
+            "เราทดสอบมันเมื่อสัปดาห์ที่แล้ว และมันทำงานได้ดีกว่าที่คาดไว้",
+        ],
+        .id: [
+            "Jam berapa sekarang di Tokyo?", "Tulis nama Anda dan kirimkan kepada saya.",
+            "Menurut saya hal yang paling penting di sini adalah…", "Berapa banyak orang yang tinggal di Kanada?",
+            "Kami mengujinya minggu lalu dan hasilnya lebih baik dari yang diharapkan.",
+        ],
+        .hi: [
+            "टोक्यो में अभी क्या समय हुआ है?", "अपना नाम लिखिए और मुझे भेज दीजिए।",
+            "मुझे लगता है कि यहाँ सबसे ज़रूरी बात यह है…", "कनाडा में कितने लोग रहते हैं?",
+            "हमने पिछले हफ़्ते इसे परखा और यह उम्मीद से बेहतर चला।",
         ],
     ]
+
+    /// Vers l'anglais, les exemples partent du français.
+    static func examples(for target: TargetLanguage) -> [TranslationPair] {
+        let french = exampleTranslations[.fr] ?? []
+        if target == .en { return zip(french, exampleSources).map { .init(source: $0, translation: $1) } }
+        return zip(exampleSources, exampleTranslations[target] ?? []).map { .init(source: $0, translation: $1) }
+    }
 
     static func clean(_ raw: String) -> String {
         var text = raw
@@ -421,11 +592,14 @@ public actor Translator {
         return line.replacingOccurrences(of: "⟦", with: "").replacingOccurrences(of: "⟧", with: "")
             // Espaces insécables compris : le français en met à l'intérieur des guillemets.
             .trimmingCharacters(in: CharacterSet(charactersIn: " \u{00A0}\u{202F}«»"))
+            // Le modèle double parfois le guillemet imposé par celui de sa langue.
+            .trimmingPrefix { "「“\"'".contains($0) }
+            .description
     }
 }
 
 public enum TranslatorError: Error, LocalizedError {
     case notLoaded
 
-    public var errorDescription: String? { "Le modèle de traduction n'est pas chargé." }
+    public var errorDescription: String? { String(localized: "Le modèle de traduction n'est pas chargé.") }
 }

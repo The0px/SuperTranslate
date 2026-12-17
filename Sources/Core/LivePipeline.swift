@@ -44,6 +44,9 @@ public actor LivePipeline {
     private var musicStreak = 0
     private var showsMusic = false
     private var wordlessSince: Date?
+    /// Débit, en mots par seconde, à partir duquel on entend de la parole et non du chant.
+    private let spokenRate = 2.2
+    private var spokenUntil = Date.distantPast
     /// Écart « musique » moins « parole » au-delà duquel l'extrait est de la musique sans paroles.
     private let musicMargin: Float = 0.055
 
@@ -94,6 +97,8 @@ public actor LivePipeline {
         correctsTranscript = enabled
     }
 
+    public func setFollowsSpeed(_ enabled: Bool) async { await segmenter.setFollowsSpeed(enabled) }
+
     /// Isole la voix avant la transcription. Sans effet sur ce que l'utilisateur entend.
     public func setIsolatesVoice(_ enabled: Bool) {
         // Si l'effet d'Apple est indisponible, on transcrit le son brut plutôt que d'échouer.
@@ -131,7 +136,14 @@ public actor LivePipeline {
         publish()
     }
 
+    /// Mise au point : avec ST_DUMP, le son reçu est aussi écrit tel quel dans ce fichier (flottants 32 bits, 16 kHz).
+    private static let dump: FileHandle? = ProcessInfo.processInfo.environment["ST_DUMP"].flatMap { path in
+        FileManager.default.createFile(atPath: path, contents: nil)
+        return FileHandle(forWritingAtPath: path)
+    }
+
     public func append(_ samples: [Float]) async {
+        Self.dump?.write(samples.withUnsafeBufferPointer { Data(buffer: $0) })
         let samples = autoGain.process(enhancer?.process(samples) ?? samples)
         if classifier != nil {
             recent.append(contentsOf: samples)
@@ -145,9 +157,16 @@ public actor LivePipeline {
     /// À appeler régulièrement (≈ toutes les 0,5 s) : transcrit l'audio en attente et lance les traductions.
     public func tick() async throws {
         if let failure { throw failure }
-        if await isMusicPlaying() {
-            // Rien à sous-titrer. On garde la fin de l'audio : le verdict n'arrive que toutes les 1,5 s,
-            // et sans elle les premiers mots d'une voix qui reprend seraient perdus.
+        let sung = await isMusicPlaying()
+        let began = Date()
+        let out = try await segmenter.step()
+        // Une voix parlée sur une musique forte ressemble à de la musique pour le classifieur. Le débit
+        // tranche : au-dessus de deux mots par seconde quelqu'un parle, et on le croit quelques secondes
+        // de plus pour qu'une respiration ne fasse pas tout effacer.
+        if let rate = out.wordRate, rate >= spokenRate { spokenUntil = Date().addingTimeInterval(6) }
+        if sung, spokenUntil < Date() {
+            // Rien à sous-titrer. On garde la fin de l'audio : sans elle les premiers mots d'une voix
+            // qui reprend seraient perdus.
             await segmenter.keepTail(2)
             if !draftSource.isEmpty || !showsMusic {
                 draftSource = ""
@@ -158,8 +177,6 @@ public actor LivePipeline {
             }
             return
         }
-        let began = Date()
-        let out = try await segmenter.step()
         // Du son sans un seul mot depuis deux secondes : on affiche des notes plutôt qu'un écran vide.
         // Marche sans EmbeddingGemma ; lui sert en plus quand la transcription invente des paroles.
         let heard = (out.committed + [out.partial ?? ""]).reduce(0) { $0 + Self.wordCount($1) }

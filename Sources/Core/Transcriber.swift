@@ -25,8 +25,8 @@ public enum TranscriberModel: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .nano: "Cohere Transcribe 2.0 Nano"
         case .full: "Cohere Transcribe 2.0"
-        case .apple: "Apple (intégré à macOS)"
-        case .voxtral: "Voxtral Realtime (API Mistral)"
+        case .apple: String(localized: "Apple (intégré à macOS)")
+        case .voxtral: String(localized: "Voxtral Realtime (API Mistral)")
         }
     }
 

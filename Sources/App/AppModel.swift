@@ -13,6 +13,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var snapshot = SubtitleSnapshot()
     @Published private(set) var heardAudio = false
+    /// Les phrases validées depuis l'ouverture de l'app, pour la fenêtre principale.
+    @Published private(set) var history: [SubtitleLine] = []
+    /// Décale les numéros de phrase à chaque écoute : ceux du pipeline repartent de zéro.
+    private var sessionOffset = 0
     @Published private(set) var transcriberState: ModelState = .missing
     @Published private(set) var translatorState: ModelState = .missing
     @Published private(set) var transcriberBytes: Int64?
@@ -41,10 +45,12 @@ final class AppModel: ObservableObject {
     private let classifier = AudioClassifier()
     /// Suivi serré de la parole (un passage toutes les 150 ms) ou économe (500 ms).
     @AppStorage("isResponsive") var isResponsive = true
+    /// Raccourcit les sous-titres quand le débit de parole monte (vidéo accélérée).
+    @AppStorage("followsSpeed") var followsSpeed = true { didSet { keptTermsChanged() } }
     @AppStorage("transcriberModel") var transcriberModel: TranscriberModel = .nano {
         didSet { transcriberModelChanged() }
     }
-    @AppStorage("translatorModel") var translatorModel: TranslatorModel = .lfm3 {
+    @AppStorage("translatorModel") var translatorModel: TranslatorModel = .hymt {
         didSet { translatorModelChanged() }
     }
     /// Modèle de texte appelé quand la traduction passe par l'API de Mistral.
@@ -123,7 +129,7 @@ final class AppModel: ObservableObject {
 
     private func start() {
         idleSince = nil
-        phase = .preparing("Préparation…", nil)
+        phase = .preparing(String(localized: "Préparation…"), nil)
         let task = Task {
             do {
                 try await loadModels()
@@ -139,10 +145,10 @@ final class AppModel: ObservableObject {
     }
 
     private func loadModels() async throws {
-        phase = .preparing("Modèle de transcription…", 0)
+        phase = .preparing(String(localized: "Modèle de transcription…"), 0)
         transcriberState = .loading(0)
         try await transcriber.load(language: source) { [weak self] fraction in
-            Task { @MainActor in self?.report(\.transcriberState, "Modèle de transcription…", fraction) }
+            Task { @MainActor in self?.report(\.transcriberState, String(localized: "Modèle de transcription…"), fraction) }
         }
         transcriberState = .loaded
         // La transcription seule se passe de LFM3 : environ 1 Go de mémoire en moins.
@@ -152,10 +158,10 @@ final class AppModel: ObservableObject {
     }
 
     private func loadTranslator() async throws {
-        if case .preparing = phase { phase = .preparing("Modèle de traduction…", 0) }
+        if case .preparing = phase { phase = .preparing(String(localized: "Modèle de traduction…"), 0) }
         translatorState = .loading(0)
         try await translator.load { [weak self] fraction in
-            Task { @MainActor in self?.report(\.translatorState, "Modèle de traduction…", fraction) }
+            Task { @MainActor in self?.report(\.translatorState, String(localized: "Modèle de traduction…"), fraction) }
         }
         translatorState = .loaded
     }
@@ -199,11 +205,11 @@ final class AppModel: ObservableObject {
     }
 
     private func loadClassifier() async throws {
-        phase = .preparing("Modèle de détection de musique…", 0)
+        phase = .preparing(String(localized: "Modèle de détection de musique…"), 0)
         classifierState = .loading(0)
         do {
             try await classifier.load { [weak self] fraction in
-                Task { @MainActor in self?.report(\.classifierState, "Modèle de détection de musique…", fraction) }
+                Task { @MainActor in self?.report(\.classifierState, String(localized: "Modèle de détection de musique…"), fraction) }
             }
         } catch {
             classifierState = .missing
@@ -240,7 +246,7 @@ final class AppModel: ObservableObject {
     /// Charge les modèles sans lancer l'écoute, pour un démarrage immédiat ensuite.
     func preloadModels() {
         guard phase == .idle || isFailed else { return }
-        phase = .preparing("Préparation…", nil)
+        phase = .preparing(String(localized: "Préparation…"), nil)
         tasks.append(
             Task {
                 do {
@@ -284,12 +290,12 @@ final class AppModel: ObservableObject {
             if case .loading = transcriberState {} else {
                 transcriberState = transcriberModel.isLocal
                     ? (loaded.0 ? .loaded : bytes.0 == nil ? .missing : .onDisk)
-                    : .external(transcriberModel.isRemote ? "En ligne" : "Système")
+                    : .external(transcriberModel.isRemote ? String(localized: "En ligne") : String(localized: "Système"))
             }
             if case .loading = translatorState {} else {
-                translatorState = translatorModel == .lfm3
+                translatorState = translatorModel.isLocal
                     ? (loaded.1 ? .loaded : bytes.1 == nil ? .missing : .onDisk)
-                    : .external(translatorModel.isRemote ? "En ligne" : "Système")
+                    : .external(translatorModel.isRemote ? String(localized: "En ligne") : String(localized: "Système"))
             }
             refreshMemory()
         }
@@ -302,7 +308,7 @@ final class AppModel: ObservableObject {
         if rounded != memoryBytes { memoryBytes = rounded }
     }
 
-    private var isFailed: Bool {
+    var isFailed: Bool {
         if case .failed = phase { return true }
         return false
     }
@@ -316,19 +322,24 @@ final class AppModel: ObservableObject {
             Task { await pipeline.setClassifier(classifier) }
         }
         snapshot = SubtitleSnapshot()
+        sessionOffset += 1_000_000
         heardAudio = false
 
+        // Une file et un seul lecteur : avec une tâche par morceau, deux morceaux de son pouvaient se
+        // croiser avant d'atteindre la transcription, et la phrase arrivait hachée.
+        let (audio, feed) = AsyncStream.makeStream(of: [Float].self)
         capture.onSamples = { [weak self] samples in
             var peak: Float = 0
             for sample in samples { peak = max(peak, abs(sample)) }
-            Task { await pipeline.append(samples) }
+            feed.yield(samples)
             Task { @MainActor in self?.heard(peak) }
         }
+        tasks.append(Task { for await samples in audio { await pipeline.append(samples) } })
         try capture.start()
 
         tasks.append(
             Task { [weak self] in
-                for await snapshot in pipeline.snapshots { self?.snapshot = snapshot }
+                for await snapshot in pipeline.snapshots { self?.record(snapshot) }
             })
         tasks.append(
             Task { [weak self] in
@@ -347,6 +358,27 @@ final class AppModel: ObservableObject {
             })
         phase = .running
         refreshOverlay()
+    }
+
+    private func record(_ snapshot: SubtitleSnapshot) {
+        self.snapshot = snapshot
+        for line in snapshot.lines where !(line.translation.isEmpty && line.source.isEmpty) {
+            let entry = SubtitleLine(
+                id: sessionOffset + line.id, source: line.source, translation: line.translation, isSettled: line.isSettled)
+            // Une phrase déjà notée revient quand sa traduction se termine : elle est parmi les dernières.
+            if let index = history.suffix(8).firstIndex(where: { $0.id == entry.id }) {
+                if history[index] != entry { history[index] = entry }
+            } else {
+                history.append(entry)
+            }
+        }
+    }
+
+    func clearHistory() { history = [] }
+
+    /// Le texte de la séance, une phrase par ligne, pour le partage.
+    var transcriptText: String {
+        history.map { $0.translation.isEmpty ? $0.source : $0.translation }.joined(separator: "\n")
     }
 
     private func fail(_ error: Error) {
@@ -383,10 +415,12 @@ final class AppModel: ObservableObject {
             .filter { !$0.isEmpty }
         let corrects = correctsTranscript
         let isolates = isolatesVoice
+        let follows = followsSpeed
         let mode = mode
         Task {
             await pipeline.setMode(mode)
             await pipeline.setIsolatesVoice(isolates)
+            await pipeline.setFollowsSpeed(follows)
             await pipeline.setKeptTerms(terms)
             await pipeline.setCorrectsTranscript(corrects)
         }

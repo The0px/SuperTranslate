@@ -9,8 +9,8 @@ public enum AudioCaptureError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .coreAudio(let step, let status): return "Capture audio impossible (\(step), code \(status))."
-        case .unsupportedFormat: return "Format audio du système non pris en charge."
+        case .coreAudio(let step, let status): return String(localized: "Capture audio impossible (\(step), code \(String(status))).")
+        case .unsupportedFormat: return String(localized: "Format audio du système non pris en charge.")
         }
     }
 }
@@ -94,6 +94,29 @@ public final class SystemAudioCapture: @unchecked Sendable {
             ],
         ]
         try check(AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID), "périphérique agrégé")
+        // Le son arrive à la cadence de la sortie, pas à celle qu'annonce le tap : sur une sortie réglée
+        // à 96 kHz, se fier au tap (48 kHz) rendait la parole deux fois plus lente et plus grave.
+        var rate = Float64(0)
+        if (try? read(aggregateID, kAudioDevicePropertyNominalSampleRate, &rate, "cadence")) != nil, rate > 0,
+            rate != format.mSampleRate
+        {
+            let actual = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false)!
+            inputFormat = actual
+            converter = AVAudioConverter(from: actual, to: Self.outputFormat)
+        }
+        LivePipeline.trace("capture : tap \(Int(format.mSampleRate)) Hz, sortie \(Int(rate)) Hz")
+        // La cadence de la sortie peut changer en cours d'écoute (réglage Audio MIDI, app de musique) :
+        // la capture est alors reconstruite avec la nouvelle.
+        var cadence = Self.address(kAudioDevicePropertyNominalSampleRate)
+        AudioObjectAddPropertyListenerBlock(aggregateID, &cadence, queue) { [weak self] _, _ in
+            guard let self, self.running else { return }
+            var current = Float64(0)
+            guard (try? self.read(self.aggregateID, kAudioDevicePropertyNominalSampleRate, &current, "cadence")) != nil,
+                current > 0, current != self.inputFormat?.sampleRate
+            else { return }
+            self.close()
+            try? self.open()
+        }
         try check(
             AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { [weak self] _, input, _, _, _ in
                 self?.handle(input)
