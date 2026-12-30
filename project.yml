@@ -58,6 +58,16 @@ targetTemplates:
         product: HuggingFace
       - package: swift-transformers
         product: Tokenizers
+    preBuildScripts:
+      - name: TinyASR (Rust)
+        script: '"$SRCROOT/scripts/tinyasr.sh"'
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/Sources/TinyASR
+        LIBRARY_SEARCH_PATHS: $(inherited) $(SRCROOT)/build/tinyasr
+        OTHER_LDFLAGS: $(inherited) -ltinyasr
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
 targets:
   SuperTranslate:
     type: application

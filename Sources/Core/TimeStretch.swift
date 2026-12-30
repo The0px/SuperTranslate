@@ -3,13 +3,13 @@ import Accelerate
 /// Ralentit la parole sans changer la hauteur de la voix (WSOLA). Les modèles de transcription ont appris
 /// sur de la parole à vitesse normale : une vidéo lue en ×2 leur est rendue à son débit d'origine.
 enum TimeStretch {
-    /// - Parameter rate: durée d'origine sur durée rendue ; 0,5 double la longueur. 1 ou plus : rien n'est fait.
-    static func slow(_ samples: [Float], rate: Double, sampleRate: Int = 16_000) -> [Float] {
+    /// - Parameter rate: durée d'origine sur durée rendue ; 0,5 double la longueur, 2 la réduit de moitié.
+    static func change(_ samples: [Float], rate: Double, sampleRate: Int = 16_000) -> [Float] {
         let window = sampleRate / 40
         let hop = window / 2
         // ± 10 ms : assez pour recaler une période de voix grave.
         let search = sampleRate / 100
-        guard rate < 1, samples.count > window * 4 else { return samples }
+        guard samples.count > window * 4 else { return samples }
 
         let step = Double(hop) * rate
         let frames = Int(Double(samples.count - window - search) / step)

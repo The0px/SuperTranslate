@@ -75,6 +75,7 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            InterfaceLanguageSection()
         }
     }
 

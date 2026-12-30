@@ -1,6 +1,6 @@
 # SuperTranslate
 
-Sous-titres traduits en direct pour tout son joué sur un Mac : vidéo, appel, direct, podcast. L'app affiche les sous-titres par-dessus l'écran, garde le texte de la séance dans sa fenêtre et reste accessible depuis la barre de menus. Son interface est en français et en anglais.
+Sous-titres traduits en direct pour tout son joué sur un Mac : vidéo, appel, direct, podcast. L'app affiche les sous-titres par-dessus l'écran, garde le texte de la séance dans sa fenêtre et reste accessible depuis la barre de menus. Son interface est en français et en anglais : elle suit la langue du Mac, ou celle choisie dans Réglages › Langue.
 
 ## Installation
 
@@ -16,14 +16,14 @@ Chaque rôle se choisit dans Réglages › Moteurs.
 
 | Rôle | Sur le Mac | En ligne |
 |---|---|---|
-| Transcription | Cohere Transcribe 2.0 Nano, Cohere Transcribe 2.0, reconnaissance vocale d'Apple | Voxtral Realtime (API Mistral) |
+| Transcription | Cohere Transcribe 2.0 Nano (par défaut), Cohere Transcribe 2.0, [TinyASR](https://github.com/dkaraush/tinyasr), reconnaissance vocale d'Apple | Voxtral Realtime (API Mistral) |
 | Traduction et correction | Hy-MT3 1.8B (par défaut), LFM3-1.7B, traduction d'Apple | Modèles de texte Mistral (API) |
 
 Les modèles locaux sont téléchargés depuis Hugging Face à la première utilisation et libérés de la mémoire quand ils ne servent pas. Avec les moteurs Mistral, le son ou le texte part sur les serveurs de Mistral ; la clé d'API est gardée dans le trousseau du Mac.
 
 ## Construire depuis les sources
 
-Il faut Xcode 26.4 ou plus récent et [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Il faut Xcode 26.4 ou plus récent, [XcodeGen](https://github.com/yonaskolb/XcodeGen) et [Rust](https://rustup.rs) : la première compilation construit aussi la bibliothèque TinyASR (`scripts/tinyasr.sh`).
 
 ```bash
 xcodegen generate
@@ -33,7 +33,7 @@ xcodegen generate
 xcodebuild -project SuperTranslate.xcodeproj -scheme SuperTranslate -configuration Release -derivedDataPath build -skipMacroValidation -skipPackagePluginValidation build
 ```
 
-L'app se trouve ensuite dans `build/Build/Products/Release/`. La cible `stbench` rejoue un fichier audio dans la même chaîne pour mesurer le retard et la qualité.
+L'app se trouve ensuite dans `build/Build/Products/Release/`. La cible `stbench` rejoue un fichier audio dans la même chaîne pour mesurer le retard et la qualité ; `stbench --compare liste.tsv --asr nano` (ou `full`, `tiny`) note un moteur sur des extraits dont le texte est connu, et `--live` mesure le délai entre un mot prononcé et son affichage.
 
 ## Publier une version
 

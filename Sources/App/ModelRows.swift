@@ -53,6 +53,7 @@ extension TranscriberModel {
         switch self {
         case .nano: "Cohere Transcribe 2.0 Nano"
         case .full: "Cohere Transcribe 2.0"
+        case .tiny: "TinyASR"
         case .apple: String(localized: "Reconnaissance vocale Apple")
         case .voxtral: "Voxtral Realtime"
         }
@@ -62,6 +63,7 @@ extension TranscriberModel {
         switch self {
         case .nano: "Core ML · Neural Engine · 8 bits"
         case .full: "Core ML · GPU · 16 bits"
+        case .tiny: String(localized: "Très léger, moins précis · CPU · 4 bits")
         case .apple: String(localized: "Intégré à macOS · sur ce Mac")
         case .voxtral: String(localized: "API Mistral · le son quitte ce Mac")
         }

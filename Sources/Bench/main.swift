@@ -3,6 +3,10 @@ import Foundation
 
 // Rejoue un fichier audio dans le pipeline comme s'il arrivait en direct, et mesure les latences.
 // Usage : stbench <fichier audio> [--source en] [--target fr] [--fast]
+// Transcription seule, notée sur des extraits de référence (« fichier<tabulation>texte » par ligne) :
+//         stbench --compare <liste.tsv> --asr nano|full|tiny [--source en]
+// Temps réel, délai entre un mot prononcé et son affichage (une première fois avec --align --asr full) :
+//         stbench --live <liste.tsv> --asr nano|full|tiny [--source en] [--speed 1.5]
 
 func loadSamples(_ url: URL) throws -> [Float] {
     let file = try AVAudioFile(forReading: url)
@@ -39,8 +43,8 @@ let source = SourceLanguage(rawValue: option("--source") ?? "en") ?? .en
 let target = TargetLanguage(rawValue: option("--target") ?? "fr") ?? .fr
 let fast = args.contains("--fast")
 
-let samples = try loadSamples(URL(fileURLWithPath: args[1]))
-print(String(format: "audio : %.1f s", Double(samples.count) / 16_000))
+let samples = ["--compare", "--live"].contains(args[1]) ? [] : try loadSamples(URL(fileURLWithPath: args[1]))
+if !samples.isEmpty { print(String(format: "audio : %.1f s", Double(samples.count) / 16_000)) }
 
 if let out = option("--enhance") {
     // Isolation de la voix seule : durée de traitement et fichier résultat, pour écoute et comparaison.
@@ -94,6 +98,17 @@ if !args.contains("--mt") {
     try await transcriber.load(language: source)
     print(String(format: "ASR chargé en %.1f s — %.0f Mo", -t0.timeIntervalSinceNow, footprintMB()))
 }
+if let list = option("--live") {
+    try await liveASR(
+        list: URL(fileURLWithPath: list), transcriber: transcriber, language: source, speed: Double(option("--speed") ?? "1") ?? 1)
+    fflush(stdout)
+    _exit(0)
+}
+if let list = option("--compare") {
+    try await compareASR(list: URL(fileURLWithPath: list), transcriber: transcriber, language: source)
+    fflush(stdout)
+    _exit(0)
+}
 t0 = Date()
 try await translator.load()
 print(String(format: "LLM chargé en %.1f s — %.0f Mo", -t0.timeIntervalSinceNow, footprintMB()))
@@ -137,6 +152,7 @@ let pipeline = LivePipeline(
     segmenter: await transcriber.makeSegmenter(language: source), translator: translator, source: source, target: target)
 if let mode = option("--mode").flatMap(SubtitleMode.init(rawValue:)) { await pipeline.setMode(mode) }
 if args.contains("--boost") { await pipeline.setIsolatesVoice(true) }
+if let terms = option("--terms") { await pipeline.setKeptTerms(terms.split(separator: ",").map(String.init)) }
 if args.contains("--fixed-speed") { await pipeline.setFollowsSpeed(false) }
 if args.contains("--skip-music") {
     let classifier = AudioClassifier()

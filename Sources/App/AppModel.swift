@@ -351,7 +351,7 @@ final class AppModel: ObservableObject {
                         self?.fail(error)
                         return
                     }
-                    let period = Duration.milliseconds(self?.isResponsive ?? true ? 150 : 500)
+                    let period = Duration.seconds(self?.isResponsive ?? true ? pipeline.period : 0.5)
                     let rest = period - (ContinuousClock.now - began)
                     if rest > .zero { try? await Task.sleep(for: rest) }
                 }
