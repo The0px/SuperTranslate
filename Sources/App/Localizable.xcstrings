@@ -1011,6 +1011,86 @@
           }
         }
       }
+    },
+    "Très léger, moins précis · CPU · 4 bits": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Very light, less accurate · CPU · 4-bit"
+          }
+        }
+      }
+    },
+    "Téléchargement de TinyASR impossible (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't download TinyASR (%@)."
+          }
+        }
+      }
+    },
+    "Modèle TinyASR illisible : %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unreadable TinyASR model: %@"
+          }
+        }
+      }
+    },
+    "Celle du Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as this Mac"
+          }
+        }
+      }
+    },
+    "Interface": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface"
+          }
+        }
+      }
+    },
+    "Langue de l'interface": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface language"
+          }
+        }
+      }
+    },
+    "Le changement s'applique au prochain lancement.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change applies the next time the app opens."
+          }
+        }
+      }
+    },
+    "Relancer maintenant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relaunch now"
+          }
+        }
+      }
     }
   }
 }

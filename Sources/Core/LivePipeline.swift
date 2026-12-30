@@ -82,11 +82,13 @@ public actor LivePipeline {
     public func setLanguages(source: SourceLanguage, target: TargetLanguage) async {
         self.source = source
         self.target = target
+        await segmenter.setLanguage(source)
         await reset()
     }
 
-    public func setKeptTerms(_ terms: [String]) {
+    public func setKeptTerms(_ terms: [String]) async {
         keptTerms = terms
+        await segmenter.setKeptTerms(terms)
     }
 
     public func setMode(_ mode: SubtitleMode) {
@@ -96,6 +98,9 @@ public actor LivePipeline {
     public func setCorrectsTranscript(_ enabled: Bool) {
         correctsTranscript = enabled
     }
+
+    /// Temps entre deux appels de `tick`, en secondes, pour suivre la parole au plus près.
+    public nonisolated var period: Double { segmenter.period }
 
     public func setFollowsSpeed(_ enabled: Bool) async { await segmenter.setFollowsSpeed(enabled) }
 
@@ -391,15 +396,22 @@ public actor LivePipeline {
 
     /// Allonge la phrase en cours sans jamais toucher aux mots déjà retenus.
     private func extendDraft(stable: String, partial: String) {
-        let kept = draftSource.split(whereSeparator: \.isWhitespace)
+        var kept = draftSource.split(whereSeparator: \.isWhitespace)
         var candidate = stable.split(whereSeparator: \.isWhitespace)
+        // Les trois derniers mots affichés se corrigent sur place : un mot faux resterait sinon jusqu'à la fin de
+        // la phrase. Plus loin on a déjà lu, le changement gênerait plus que l'erreur.
+        if candidate.count >= kept.count {
+            for i in max(0, kept.count - 3)..<kept.count where !Self.sameWords(String(kept[i]), String(candidate[i])) {
+                kept = Array(kept[..<i])
+                break
+            }
+        }
         // Quand la transcription hésite, deux passes de suite ne s'accordent jamais et rien n'avancerait :
         // passé une demi-seconde, on prend ses mots sauf le dernier, le seul encore vraiment incertain.
         if candidate.count <= kept.count, -lastDraftGrowth.timeIntervalSinceNow > 0.5 {
             candidate = partial.split(whereSeparator: \.isWhitespace).dropLast(1)
         }
         guard candidate.count > kept.count else { return }
-        // Un mot déjà affiché que la transcription révise après coup reste tel quel à l'écran.
         let added = candidate[kept.count...]
         draftSource = (kept + added).joined(separator: " ")
             .trimmingCharacters(in: CharacterSet(charactersIn: ".,;:…!? "))
@@ -440,7 +452,11 @@ public actor LivePipeline {
     }
 
     private static func wordCount(_ text: String) -> Int {
-        text.split(whereSeparator: \.isWhitespace).count
+        // Japonais et chinois s'écrivent sans espaces : une phrase entière compterait pour un seul mot, et
+        // passerait pour un mot isolé inventé sur de la musique. Deux signes y font à peu près un mot.
+        text.split(whereSeparator: \.isWhitespace).reduce(0) { count, piece in
+            count + max(1, piece.unicodeScalars.filter { (0x3040...0x9FFF).contains($0.value) }.count / 2)
+        }
     }
 
     private static func sameWords(_ a: String, _ b: String) -> Bool {

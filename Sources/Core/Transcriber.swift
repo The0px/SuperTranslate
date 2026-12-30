@@ -14,10 +14,10 @@ public struct Transcript: Sendable {
     public let words: [TimedWord]
 }
 
-/// Les deux tailles de Cohere Transcribe 2.0. Nano est rapide et léger ; le grand modèle comprend
-/// mieux les voix difficiles mais pèse dix fois plus lourd.
+/// Les moteurs de transcription. Cohere Nano est rapide et léger ; le grand modèle comprend mieux les
+/// voix difficiles mais pèse dix fois plus lourd ; TinyASR est minuscule, au prix de plus d'erreurs.
 public enum TranscriberModel: String, CaseIterable, Identifiable, Sendable {
-    case nano, full, apple, voxtral
+    case nano, full, tiny, apple, voxtral
 
     public var id: String { rawValue }
 
@@ -25,6 +25,7 @@ public enum TranscriberModel: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .nano: "Cohere Transcribe 2.0 Nano"
         case .full: "Cohere Transcribe 2.0"
+        case .tiny: "TinyASR"
         case .apple: String(localized: "Apple (intégré à macOS)")
         case .voxtral: String(localized: "Voxtral Realtime (API Mistral)")
         }
@@ -32,38 +33,40 @@ public enum TranscriberModel: String, CaseIterable, Identifiable, Sendable {
 
     /// Vrai si le son quitte le Mac.
     public var isRemote: Bool { self == .voxtral }
-    /// Vrai pour les modèles Cohere, les seuls chargés en mémoire par l'app.
-    public var isLocal: Bool { self == .nano || self == .full }
+    /// Vrai pour les modèles chargés en mémoire par l'app.
+    public var isLocal: Bool { isCohere || self == .tiny }
+    var isCohere: Bool { self == .nano || self == .full }
 
     var cohere: CohereAsrConfig.Model {
         switch self {
         case .full: .transcribe2
-        case .nano, .apple, .voxtral: .transcribe2Nano
+        case .nano, .tiny, .apple, .voxtral: .transcribe2Nano
         }
     }
 
     /// Dossier du modèle ; `nil` pour Apple (modèles du système) et Voxtral (en ligne).
     public var directory: URL? {
-        !isLocal
-            ? nil : Transcriber.modelsDirectory.appendingPathComponent(cohere.repo.folderName, isDirectory: true)
+        if self == .tiny { return TinyModels.directory }
+        guard isCohere else { return nil }
+        return Transcriber.modelsDirectory.appendingPathComponent(cohere.repo.folderName, isDirectory: true)
     }
 }
 
-/// Cohere Transcribe 2.0 en Core ML.
+/// Charge le modèle choisi ; transcrit avec Cohere Transcribe 2.0 en Core ML.
 public actor Transcriber {
     private var models: CoherePipeline.LoadedModels?
     private let pipeline = CoherePipeline()
+    private let tiny = TinyModels()
     public private(set) var model: TranscriberModel
     private var remoteReady = false
 
     public init(model: TranscriberModel = .nano) { self.model = model }
 
     /// Changer de taille libère le modèle chargé : le suivant se charge à la prochaine écoute.
-    public func setModel(_ model: TranscriberModel) {
+    public func setModel(_ model: TranscriberModel) async {
         guard model != self.model else { return }
         self.model = model
-        models = nil
-        remoteReady = false
+        await unload()
     }
 
     /// Le moteur qui découpe le son en phrases, selon le modèle choisi.
@@ -71,6 +74,7 @@ public actor Transcriber {
         switch model {
         case .apple: AppleSegmenter(language: language)
         case .voxtral: MistralSegmenter(language: language)
+        case .tiny: TinySegmenter(models: tiny, language: language)
         case .nano, .full: StreamingSegmenter(transcriber: self, language: language)
         }
     }
@@ -90,6 +94,7 @@ public actor Transcriber {
             remoteReady = true
             return
         }
+        if model == .tiny { return try await tiny.load(language: language, progress: progress) }
         guard models == nil else { return }
         // Le modèle peut changer pendant le téléchargement (réglages) : tout ce chargement reste sur
         // celui demandé au départ, et son résultat est jeté s'il n'est plus le bon.
@@ -117,11 +122,17 @@ public actor Transcriber {
         models = loaded
     }
 
-    public var isLoaded: Bool { model.isLocal ? models != nil : remoteReady }
+    public var isLoaded: Bool {
+        get async {
+            if model == .tiny { return await tiny.isLoaded }
+            return model.isLocal ? models != nil : remoteReady
+        }
+    }
 
-    public func unload() {
+    public func unload() async {
         models = nil
         remoteReady = false
+        await tiny.unload()
     }
 
     /// `samples` : 16 kHz mono, 35 s au plus.

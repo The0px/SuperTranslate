@@ -11,11 +11,17 @@ public protocol Segmenting: Actor {
     func append(_ samples: [Float])
     func step() async throws -> SegmenterOutput
     func setFollowsSpeed(_ enabled: Bool)
+    /// Noms et termes à reconnaître en priorité.
+    func setKeptTerms(_ terms: [String])
+    /// Temps idéal entre deux `step`, en secondes.
+    nonisolated var period: Double { get }
 }
 
 extension Segmenting {
     /// Les moteurs en flux continu rendent leurs phrases eux-mêmes : rien à resserrer.
     public func setFollowsSpeed(_ enabled: Bool) {}
+    public func setKeptTerms(_ terms: [String]) {}
+    public nonisolated var period: Double { 0.15 }
 }
 
 extension StreamingSegmenter: Segmenting {}

@@ -33,11 +33,11 @@ public actor StreamingSegmenter {
 
     private let silenceRMS: Float = 0.004
     private let trailingSilence = 0.7
-    private let confirmMargin = 0.5
+    private static let confirmMargin = 0.5
     /// Au-delà, on coupe à une virgule : un sous-titre court arrive plus tôt et se retranscrit plus vite.
-    private let clauseLimit = 3.5
-    private let softLimit = 6.0
-    private let hardLimit = 10.0
+    private static let clauseLimit = 3.5
+    private static let softLimit = 6.0
+    private static let hardLimit = 10.0
     /// Fenêtre maximale de l'encodeur (35 s), avec de la marge.
     private let maxBuffer = 30.0
 
@@ -112,7 +112,7 @@ public actor StreamingSegmenter {
         // Parole accélérée : le modèle l'entend ralentie à son débit d'origine, puis les temps des mots
         // sont ramenés à ceux du tampon.
         let stretch = tempo < 0.9 ? tempo : 1
-        let heard = stretch < 1 ? TimeStretch.slow(snapshot, rate: stretch) : snapshot
+        let heard = stretch < 1 ? TimeStretch.change(snapshot, rate: stretch) : snapshot
         let transcript = try await transcriber.transcribe(heard, language: language)
         var tokens = Self.align(transcript)
         if stretch < 1 {
@@ -148,13 +148,15 @@ public actor StreamingSegmenter {
 
         // Un bout de phrase court attend une pause deux fois plus longue : quelqu'un qui parle lentement
         // s'arrête au milieu de ses phrases, et les couper là prive la transcription de son contexte.
-        let pause = (spoken > clauseLimit * tempo ? trailingSilence : trailingSilence * 2) * tempo
+        let pause = (spoken > Self.clauseLimit * tempo ? trailingSilence : trailingSilence * 2) * tempo
         let silentTail = Self.rms(snapshot.suffix(Int(pause * sr))) < silenceRMS
         var cut: (index: Int, time: Double)?
 
         if silentTail {
             cut = (tokens.count - 1, duration - 0.2)
-        } else if let i = commitIndex(tokens: tokens, duration: duration, spoken: spoken, tempo: tempo) {
+        } else if let i = Self.commitIndex(
+            tokens: tokens, agreed: agreed, duration: duration, spoken: spoken, tempo: tempo)
+        {
             let next = i + 1 < tokens.count ? tokens[i + 1].start : nil
             let end = tokens[i].end ?? duration
             cut = (i, next.map { ($0 + end) / 2 } ?? end + 0.1)
@@ -182,15 +184,11 @@ public actor StreamingSegmenter {
 
     // MARK: - Décision de validation
 
-    /// `duration` : longueur du tampon, pour juger l'ancienneté d'un mot. `spoken` : longueur depuis le
-    /// premier mot, pour juger celle de la phrase.
-    private func commitIndex(tokens: [Token], duration: Double, spoken: Double, tempo: Double) -> Int? {
-        // Seul le préfixe identique à l'hypothèse précédente est considéré comme stable.
-        var agreed = 0
-        while agreed < tokens.count, agreed < previous.count,
-            Self.normalize(tokens[agreed].text) == previous[agreed]
-        { agreed += 1 }
-        if spoken > hardLimit * tempo { agreed = tokens.count }
+    /// Dernier mot de la phrase à valider. `agreed` : nombre de mots identiques à l'hypothèse précédente,
+    /// les seuls considérés comme stables. `duration` : longueur du tampon, pour juger l'ancienneté d'un mot.
+    /// `spoken` : longueur depuis le premier mot, pour juger celle de la phrase.
+    static func commitIndex(tokens: [Token], agreed: Int, duration: Double, spoken: Double, tempo: Double) -> Int? {
+        let agreed = spoken > hardLimit * tempo ? tokens.count : agreed
 
         func last(where predicate: (Int, Token) -> Bool, margin: Double, minWords: Int) -> Int? {
             var i = min(agreed, tokens.count) - 1
@@ -258,7 +256,7 @@ public actor StreamingSegmenter {
         return parts.joined(separator: spaced ? " " : "")
     }
 
-    private static func endsSentence(_ s: String) -> Bool {
+    static func endsSentence(_ s: String) -> Bool {
         guard let last = s.last else { return false }
         return ".?!…。？！".contains(last)
     }
